@@ -96,10 +96,10 @@ struct CompletionView: View {
 
     private var durationSubtitle: String {
         guard bonusSeconds > 0 else {
-            return "\(duration) seconds of sustained attention"
+            return "\(BreathCounting.elapsedDisplay(duration)) of sustained attention"
         }
         let total = duration + bonusSeconds
-        return "\(duration) planned · \(bonusSeconds)s bonus (\(total)s timer)"
+        return "\(BreathCounting.elapsedDisplay(duration)) planned · \(BreathCounting.elapsedDisplay(bonusSeconds)) bonus (\(BreathCounting.elapsedDisplay(total)) timer)"
     }
 
     var body: some View {

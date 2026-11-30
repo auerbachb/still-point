@@ -39,6 +39,15 @@ describe("CompletionScreen with session ratings retired (#889)", () => {
     };
   }
 
+  test.each([
+    [59, 0, "0:59 of sustained attention"],
+    [60, 0, "1:00 of sustained attention"],
+    [75, 50, "1:15 planned · 0:50 bonus (2:05 timer)"],
+  ] as const)("shows minutes and seconds for a %is sit with %is bonus", async (duration, bonusSeconds, expected) => {
+    await render(syncedSitProps({ duration, bonusSeconds }));
+    expect(screen().textContent).toContain(expected);
+  });
+
   test("shows no rating slider or ratings text, and the Mood shift grid keeps its Happiness row", async () => {
     await render(syncedSitProps());
 

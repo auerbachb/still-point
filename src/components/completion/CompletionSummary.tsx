@@ -1,5 +1,6 @@
 "use client";
 
+import { elapsedDisplay } from "@/lib/breathCounting";
 import { BLOCK_DURATION, type SessionType } from "@/lib/constants";
 
 type CompletionSummaryProps = {
@@ -32,8 +33,8 @@ export function CompletionSummary({
   const totalDurationSeconds = plannedDuration + bonusSeconds;
   const sustainedAttentionLabel =
     bonusSeconds > 0
-      ? `${plannedDuration} planned · ${bonusSeconds}s bonus (${totalDurationSeconds}s timer)`
-      : `${totalDurationSeconds} seconds of sustained attention`;
+      ? `${elapsedDisplay(plannedDuration)} planned · ${elapsedDisplay(bonusSeconds)} bonus (${elapsedDisplay(totalDurationSeconds)} timer)`
+      : `${elapsedDisplay(totalDurationSeconds)} of sustained attention`;
 
   return (
     <>
