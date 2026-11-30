@@ -97,7 +97,11 @@ struct SessionView: View {
                                 SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds))
                             }
                             Text(vm.timeString)
-                                .font(SPFont.timerDisplay)
+                                .font(minimalView
+                                    ? SPFont.mono(min(geo.size.width * 1.5 / CGFloat(String(vm.totalSeconds / 60).count + 3), contentHeight * 0.45), weight: .bold)
+                                    : SPFont.timerDisplay)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
                                 .foregroundStyle(
                                     vm.isComplete ? SPColor.green : Color(SPColor.fg)
                                 )

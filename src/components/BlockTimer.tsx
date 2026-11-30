@@ -163,7 +163,8 @@ export function BlockTimer({
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: isMobile ? "18px" : "32px" }}>
       <div
         style={{
-          width: "min(560px, calc(100vw - 24px))",
+          width: minimal ? "calc(100vw - 32px)" : "min(560px, calc(100vw - 24px))",
+          containerType: minimal ? "inline-size" : undefined,
           position: "relative",
           display: "flex",
           justifyContent: "center",
@@ -196,9 +197,12 @@ export function BlockTimer({
           aria-hidden={!digitsVisible}
           style={{
             fontFamily: "var(--font-mono)",
-            fontSize: isMobile ? "min(72px, 19vw)" : "min(120px, 18vw)",
-            fontWeight: 200,
-            letterSpacing: "0.05em",
+            // Reserve the starting minute count's width so digits stay the same size as time elapses.
+            fontSize: minimal
+              ? `min(${150 / (String(Math.floor(totalSeconds / 60)).length + 3)}cqw, 45svh)`
+              : isMobile ? "min(72px, 19vw)" : "min(120px, 18vw)",
+            fontWeight: minimal ? 700 : 200,
+            letterSpacing: minimal ? "normal" : "0.05em",
             color: elapsed >= totalSeconds ? "var(--accent-green)" : "var(--fg)",
             textShadow: elapsed >= totalSeconds ? "0 0 40px var(--accent-green-glow)" : "none",
             transition: "color 0.8s, text-shadow 0.8s, opacity 0.25s ease",
