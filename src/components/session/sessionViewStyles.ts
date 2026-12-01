@@ -9,7 +9,7 @@ export const mono: CSSProperties = {
 export const captureNoteButtonStyle: CSSProperties = {
   background: "none",
   border: "1px solid var(--accent-amber-border)",
-  color: "var(--accent-amber-border)",
+  color: "var(--accent-amber-text)",
   ...mono,
   fontSize: "11px",
   letterSpacing: "0.15em",

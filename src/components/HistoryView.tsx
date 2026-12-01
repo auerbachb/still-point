@@ -762,8 +762,12 @@ export function HistoryView({
                           width: `${entry.clearPercent}%`, height: "100%",
                           background: "linear-gradient(to right, var(--accent-green), var(--accent-green-end))",
                           opacity: entry.completed ? 0.7 : 0.4,
-                        }} />
-                        <div style={{
+                        }}
+                        data-fill="clear"
+                        />
+                        <div
+                          data-fill="thinking"
+                          style={{
                           width: `${100 - entry.clearPercent}%`, height: "100%",
                           background: "linear-gradient(to right, var(--accent-amber), var(--accent-amber-end))",
                           opacity: entry.completed ? 0.5 : 0.3,
@@ -779,7 +783,7 @@ export function HistoryView({
                       <span style={{ color: "var(--fg-4)" }}>&middot;</span>
                       <span>{entry.clearPercent}%</span>
                       <span style={{ color: "var(--fg-4)" }}>&middot;</span>
-                      <span style={{ color: "var(--accent-amber-border)" }}>{entry.thoughtCount}\uD83D\uDCAD</span>
+                      <span style={{ color: "var(--accent-amber-text)" }}>{entry.thoughtCount}\uD83D\uDCAD</span>
                       {entry.bonusSeconds > 0 && (
                         <>
                           <span style={{ color: "var(--fg-4)" }}>&middot;</span>
@@ -804,7 +808,7 @@ export function HistoryView({
                       {entryThoughts.map((t) => (
                         <div key={t.id} style={{ display: "flex", gap: "10px", alignItems: "baseline", padding: "3px 0" }}>
                           <span style={{
-                            ...mono, fontSize: "11px", color: "var(--accent-amber-hint)", whiteSpace: "nowrap",
+                            ...mono, fontSize: "11px", color: "var(--accent-amber-text)", whiteSpace: "nowrap",
                           }}>
                             @{t.timeInSession}s
                           </span>

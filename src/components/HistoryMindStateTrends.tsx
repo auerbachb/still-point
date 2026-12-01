@@ -33,7 +33,7 @@ export function HistoryMindStateTrends({ trends, isMobile }: HistoryMindStateTre
     {
       label: "light distraction",
       value: `${trends.trailing4Week.lightDistractionPercent}%`,
-      color: "var(--accent-amber)",
+      color: "var(--accent-amber-text)",
     },
     {
       label: "heavy distraction",
