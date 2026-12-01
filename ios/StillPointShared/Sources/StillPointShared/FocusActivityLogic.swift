@@ -163,13 +163,16 @@ public enum FocusActivity {
     ///
     /// - Parameter category: what the picker chose, saved as a label only.
     /// - Parameter endedAt: when the session ended.
+    /// - Parameter gameScore: the game's hit count. Sent only for `.game`. Nil
+    ///   leaves the key off the request, so the column stays null.
     public static func sessionRequest(
         result: FocusSessionResult,
         category: FocusCategory?,
         focusActivityDay: Int,
         endedAt: Date,
         clientSessionId: UUID,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        gameScore: Int? = nil
     ) -> CreateSessionRequest {
         CreateSessionRequest(
             dayNumber: max(focusActivityDay, 1),
@@ -182,6 +185,7 @@ public enum FocusActivity {
             thoughtCount: 0,
             mindStateLog: [],
             sessionDate: SessionCalendar.localIsoDate(now: endedAt, calendar: calendar),
+            gameScore: category == .game ? gameScore : nil,
             focusCategory: category,
             clientSessionId: clientSessionId
         )

@@ -107,6 +107,7 @@ extension AppViewModel {
     ///   that settles after local midnight still dates the session to its own day.
     /// - Parameter generation: `authGeneration`, read by the End tap or the expiry tick
     ///   itself, as for `completeBreathSession` (#854).
+    /// - Parameter gameScore: the game's hit count. Nil for the focus timer.
     /// #1192: the save's route change home. Only from a focus route (the timer or the
     /// game), so a route that changed while the save ran is not clobbered.
     func returnFocusRouteHome() {
@@ -123,7 +124,8 @@ extension AppViewModel {
         category: FocusCategory,
         focusActivityDay: Int,
         endedAt: Date,
-        startedAtGeneration generation: Int
+        startedAtGeneration generation: Int,
+        gameScore: Int? = nil
     ) async {
         // #854: an identity transition between the end and this task made the screen
         // another account's. Nothing is saved and its route is left alone.
@@ -147,7 +149,8 @@ extension AppViewModel {
             category: category,
             focusActivityDay: focusActivityDay,
             endedAt: endedAt,
-            clientSessionId: clientSessionId
+            clientSessionId: clientSessionId,
+            gameScore: gameScore
         )
 
         // #854: what follows the save is for the account that ran the session: the

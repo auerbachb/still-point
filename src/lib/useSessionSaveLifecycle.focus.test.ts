@@ -88,6 +88,32 @@ describe("useSessionSaveLifecycle — focus sessions (#836)", () => {
     expect(hook.user()?.focusActivityDay).toBe(6);
   });
 
+  test("a focus game saves its hit count, and a score on another category is not sent (#1192)", async () => {
+    queue.saveCompletedSession.mockResolvedValue(synced("server-1"));
+    const hook = await renderLifecycle(FOCUSER);
+
+    await act(async () => {
+      await hook.current().handleFocusEnd({ duration: 300, actualTime: 300, completed: true }, "game", 8);
+    });
+    expect(saveCall(0).request).toMatchObject({
+      sessionType: "focus",
+      focusCategory: "game",
+      dayNumber: 4,
+      gameScore: 8,
+    });
+
+    await act(async () => {
+      await hook.current().handleFocusEnd({ duration: 60, actualTime: 60, completed: true }, "game", 0);
+    });
+    expect(saveCall(1).request.gameScore).toBe(0);
+
+    await act(async () => {
+      await hook.current().handleFocusEnd({ duration: 240, actualTime: 240, completed: true }, "reading", 8);
+    });
+    expect(saveCall(2).request).not.toHaveProperty("gameScore");
+    expect(saveCall(2).request.focusCategory).toBe("reading");
+  });
+
   test("each session gets its own client id", async () => {
     queue.saveCompletedSession.mockResolvedValue(synced("server-1"));
     const hook = await renderLifecycle(FOCUSER);
