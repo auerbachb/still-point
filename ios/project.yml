@@ -185,3 +185,49 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.brettonauerbach.stillpoint.uitests
         SWIFT_VERSION: "5.9"
         GENERATE_INFOPLIST_FILE: YES
+
+  # Standalone watchOS app (#1222). Not a dependency of the StillPoint iOS
+  # target: embedding it would pull it into the manual-signed TestFlight
+  # archive, which has no watch provisioning profile. The compile workflow
+  # builds the StillPointWatch scheme on its own.
+  StillPointWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - StillPointWatch
+    dependencies:
+      - package: StillPointShared
+    info:
+      path: StillPointWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Still Point
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKRunsIndependentlyOfCompanionApp: true
+        WKCompanionAppBundleIdentifier: com.brettonauerbach.stillpoint
+        WKBackgroundModes:
+          - mindfulness
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.brettonauerbach.stillpoint.watch
+        MARKETING_VERSION: "1.0.3"
+        CURRENT_PROJECT_VERSION: 31
+        DEVELOPMENT_TEAM: T5UU4BP6AV
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.9"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
+        # The watchOS preset sets SKIP_INSTALL=YES, which is for an embedded
+        # watch stub. This app is installed on its own.
+        SKIP_INSTALL: NO
+
+schemes:
+  StillPointWatch:
+    build:
+      targets:
+        StillPointWatch: all
+    run:
+      config: Debug
+    archive:
+      config: Release
