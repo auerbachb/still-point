@@ -725,7 +725,11 @@ struct SessionView: View {
 
     @ViewBuilder
     private var pinnedChrome: some View {
-        Group {
+        // A VStack, not a Group: with nothing to show (the cluster hidden by
+        // preference, or no sit in progress) a Group resolves to no views, the
+        // measuring background below never attaches, and `pinnedChromeHeight`
+        // keeps its estimate or its last value. An empty VStack measures 0.
+        VStack(spacing: 0) {
             if sessionInProgress {
                 // #526: show hold cluster only when unlocked and not hidden by the user.
                 if appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster {
