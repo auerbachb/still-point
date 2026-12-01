@@ -19,6 +19,9 @@ struct WatchSavedSession: Codable, Equatable, Identifiable {
 struct WatchActiveSession: Codable, Equatable {
     var kind: String
     var startedAt: Date
+    /// Goal captured when the sit started. Optional so a sit stored before this
+    /// field existed still decodes; the store fills it in before recovery runs.
+    var durationSeconds: Int?
 }
 
 /// Local day counters. Lengths come from `StillPoint` / `DurationRecovery`,
@@ -74,13 +77,44 @@ final class WatchSessionStore: ObservableObject {
 
     init() {
         var loaded = Self.load()
+        // Stamp the in-progress goal before recovery, so a relaunch on a later
+        // day does not rewrite the sit that is already on the clock.
+        var changed = Self.stampStartedDurationIfMissing(&loaded)
         if loaded.refreshPracticeDay() {
+            changed = true
+        }
+        if changed {
             Self.store(loaded)
         }
         progress = loaded
     }
 
+    /// A suspended watch keeps this object alive, so `init` does not run when
+    /// the app becomes active on a later day. Missed-day recovery is idempotent
+    /// once it has started.
+    func refreshPracticeDayIfNeeded(now: Date = Date()) {
+        var updated = progress
+        guard updated.refreshPracticeDay(now: now) else { return }
+        progress = updated
+        persist()
+    }
+
     func duration(for kind: WatchSessionKind) -> Int {
+        Self.duration(for: kind, progress: progress)
+    }
+
+    /// Length the open sit started with. Falls back to the current plan only
+    /// when nothing is in progress.
+    func goalSeconds(for kind: WatchSessionKind) -> Int {
+        if let active = progress.active,
+           active.kind == kind.rawValue,
+           let seconds = active.durationSeconds {
+            return seconds
+        }
+        return duration(for: kind)
+    }
+
+    private static func duration(for kind: WatchSessionKind, progress: WatchProgress) -> Int {
         switch kind {
         case .morning:
             return DurationRecovery.sessionDurationForUser(
@@ -99,6 +133,15 @@ final class WatchSessionStore: ObservableObject {
         }
     }
 
+    private static func stampStartedDurationIfMissing(_ progress: inout WatchProgress) -> Bool {
+        guard var active = progress.active,
+              active.durationSeconds == nil,
+              let kind = WatchSessionKind(rawValue: active.kind) else { return false }
+        active.durationSeconds = duration(for: kind, progress: progress)
+        progress.active = active
+        return true
+    }
+
     func lengthLabel(for kind: WatchSessionKind) -> String {
         FocusActivity.countdownDisplay(duration(for: kind))
     }
@@ -112,14 +155,18 @@ final class WatchSessionStore: ObservableObject {
     }
 
     func begin(_ kind: WatchSessionKind, at date: Date = Date()) {
-        progress.active = WatchActiveSession(kind: kind.rawValue, startedAt: date)
+        progress.active = WatchActiveSession(
+            kind: kind.rawValue,
+            startedAt: date,
+            durationSeconds: duration(for: kind)
+        )
         persist()
     }
 
     /// The timer finished and the sitter tapped Save.
     func saveCompleted(_ kind: WatchSessionKind, startedAt: Date, now: Date = Date()) {
         let dayNumber = dayNumber(for: kind)
-        let duration = duration(for: kind)
+        let duration = goalSeconds(for: kind)
         let sessionDate = SessionCalendar.localTodayIsoDate()
         progress.sessions.append(
             WatchSavedSession(

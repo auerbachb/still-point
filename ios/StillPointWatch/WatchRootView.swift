@@ -3,6 +3,7 @@ import SwiftUI
 
 struct WatchRootView: View {
     @StateObject private var store = WatchSessionStore()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var active: WatchSessionKind?
     @State private var didRestore = false
 
@@ -23,6 +24,10 @@ struct WatchRootView: View {
             guard !didRestore else { return }
             didRestore = true
             active = store.activeKind
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            store.refreshPracticeDayIfNeeded()
         }
     }
 
@@ -61,7 +66,7 @@ private struct WatchCountdownView: View {
         _model = StateObject(
             wrappedValue: WatchCountdownModel(
                 startedAt: startedAt,
-                totalSeconds: store.duration(for: kind)
+                totalSeconds: store.goalSeconds(for: kind)
             )
         )
     }
