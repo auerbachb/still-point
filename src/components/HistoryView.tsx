@@ -783,7 +783,7 @@ export function HistoryView({
                       <span style={{ color: "var(--fg-4)" }}>&middot;</span>
                       <span>{entry.clearPercent}%</span>
                       <span style={{ color: "var(--fg-4)" }}>&middot;</span>
-                      <span style={{ color: "var(--accent-amber-text)" }}>{entry.thoughtCount}\uD83D\uDCAD</span>
+                      <span style={{ color: "var(--accent-amber-text)" }}>{entry.thoughtCount}{"\uD83D\uDCAD"}</span>
                       {entry.bonusSeconds > 0 && (
                         <>
                           <span style={{ color: "var(--fg-4)" }}>&middot;</span>
