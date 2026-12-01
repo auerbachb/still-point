@@ -27,6 +27,8 @@ struct SessionView: View {
     @State private var secondaryChromeHeight = CGFloat(SessionControlLayout.estimatedSecondaryHeight)
     /// #1203: measured height of the hold row or the unlock explainer.
     @State private var pinnedChromeHeight = CGFloat(SessionControlLayout.estimatedPinnedHeight)
+    /// Measured thought-capture card, so a short window can keep it on screen.
+    @State private var thoughtCaptureCardHeight: CGFloat = 0
     /// #75: which optional components render. Minimal view overrides the saved toggles.
     private var screenVisibility: SessionScreenPrefs {
         vm.sessionScreenPrefs.resolved(minimal: minimalView)
@@ -106,8 +108,24 @@ struct SessionView: View {
                                     vm.dismissPostDistractionCapture()
                                 }
                             )
+                            .background {
+                                GeometryReader { proxy in
+                                    Color.clear.preference(
+                                        key: ThoughtCaptureCardHeightKey.self,
+                                        value: proxy.size.height
+                                    )
+                                }
+                            }
                             .padding(.horizontal, SPSpacing.s4)
-                            .padding(.bottom, sideBySide ? SPSpacing.s4 : thoughtCaptureBottomPadding)
+                            // Side-by-side keeps a fixed gap: the controls are
+                            // beside the card, not under it. Portrait clears
+                            // only the controls that are actually on screen.
+                            .padding(
+                                .bottom,
+                                sideBySide
+                                    ? SPSpacing.s4
+                                    : portraitThoughtCapturePadding(windowHeight: geo.size.height)
+                            )
                         }
                         .frame(maxWidth: .infinity)
                         if sideBySide {
@@ -116,6 +134,10 @@ struct SessionView: View {
                                 .allowsHitTesting(false)
                         }
                     }
+                }
+                .onPreferenceChange(ThoughtCaptureCardHeightKey.self) { newValue in
+                    guard newValue > 1, abs(newValue - thoughtCaptureCardHeight) > 0.5 else { return }
+                    thoughtCaptureCardHeight = newValue
                 }
                 .transition(.opacity)
             }
@@ -465,12 +487,20 @@ struct SessionView: View {
             && attentionManager.didReceiveSample
     }
 
-    private var thoughtCaptureBottomPadding: CGFloat {
-        // Keep the card above the measured bottom stack. Minimal view has no chrome.
+    /// Portrait inset. Minimal view has no chrome. Otherwise the card sits
+    /// above the visible bottom stack, and a card taller than the leftover
+    /// band stays inside the window instead of scrolling off the top.
+    private func portraitThoughtCapturePadding(windowHeight: CGFloat) -> CGFloat {
         if minimalView {
             return Self.minimalViewCaptureBottomPadding
         }
-        return secondaryChromeHeight + pinnedChromeHeight + SPSpacing.s2
+        return CGFloat(SessionControlLayout.thoughtCaptureBottomPadding(
+            windowHeight: Double(windowHeight),
+            secondaryHeight: Double(secondaryChromeHeight),
+            pinnedHeight: Double(pinnedChromeHeight),
+            cardHeight: Double(thoughtCaptureCardHeight),
+            gap: Double(SPSpacing.s2)
+        ))
     }
 
     // MARK: - Session layout (#1203 / #1224)
@@ -1350,6 +1380,13 @@ private struct SecondaryChromeHeightKey: PreferenceKey {
 }
 
 private struct PinnedChromeHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct ThoughtCaptureCardHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())

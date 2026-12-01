@@ -195,4 +195,37 @@ public enum SessionControlLayout {
     ) -> Double {
         max(minimumTimerBand, windowHeight - secondaryHeight - pinnedHeight)
     }
+
+    /// The bottom stack's on-screen height. When the secondary controls scroll,
+    /// that is the viewport under the timer band, not the measured content.
+    public static func visibleBottomChromeHeight(
+        windowHeight: Double,
+        secondaryHeight: Double,
+        pinnedHeight: Double
+    ) -> Double {
+        let full = max(0, secondaryHeight) + max(0, pinnedHeight)
+        let visibleLimit = max(0, windowHeight - minimumTimerBand)
+        return min(full, visibleLimit)
+    }
+
+    /// Portrait inset for the thought-capture card. Sits just above the visible
+    /// controls. When the card is taller than the room above that stack, the
+    /// inset shrinks so the card stays inside the window instead of being
+    /// lifted off the top by the scrolled-away portion of the controls.
+    /// Side-by-side layout does not use this: the controls are beside the card.
+    public static func thoughtCaptureBottomPadding(
+        windowHeight: Double,
+        secondaryHeight: Double,
+        pinnedHeight: Double,
+        cardHeight: Double,
+        gap: Double
+    ) -> Double {
+        let aboveChrome = visibleBottomChromeHeight(
+            windowHeight: windowHeight,
+            secondaryHeight: secondaryHeight,
+            pinnedHeight: pinnedHeight
+        ) + gap
+        let roomForCard = max(gap, windowHeight - max(0, cardHeight))
+        return min(aboveChrome, roomForCard)
+    }
 }

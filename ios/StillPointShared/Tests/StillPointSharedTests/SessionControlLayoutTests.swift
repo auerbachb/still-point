@@ -148,4 +148,52 @@ struct SessionControlLayoutTests {
             pinnedHeight: 110
         ) == SessionControlLayout.minimumTimerBand)
     }
+
+    /// The capture card used to pad by the full measured stack. On a short
+    /// portrait window that stack scrolls, so the extra inset lifted the card
+    /// off the top. A tall window is unchanged: the inset is still the stack.
+    @Test func testCaptureCardClearsOnlyTheVisibleStack() {
+        let gap = 12.0
+        let tall = SessionControlLayout.thoughtCaptureBottomPadding(
+            windowHeight: 874,
+            secondaryHeight: 380,
+            pinnedHeight: 110,
+            cardHeight: 180,
+            gap: gap
+        )
+        #expect(tall == 380 + 110 + gap)
+
+        let shortCard: Double = 100
+        let scrolling = SessionControlLayout.thoughtCaptureBottomPadding(
+            windowHeight: 500,
+            secondaryHeight: 400,
+            pinnedHeight: 110,
+            cardHeight: shortCard,
+            gap: gap
+        )
+        let visible = SessionControlLayout.visibleBottomChromeHeight(
+            windowHeight: 500,
+            secondaryHeight: 400,
+            pinnedHeight: 110
+        )
+        #expect(visible == 500 - SessionControlLayout.minimumTimerBand)
+        #expect(visible < 400 + 110)
+        #expect(scrolling == visible + gap)
+        #expect(scrolling + shortCard <= 500)
+    }
+
+    @Test func testTallCaptureCardStaysInsideAShortWindow() {
+        let window: Double = 500
+        let card: Double = 180
+        let padding = SessionControlLayout.thoughtCaptureBottomPadding(
+            windowHeight: window,
+            secondaryHeight: 400,
+            pinnedHeight: 110,
+            cardHeight: card,
+            gap: 12
+        )
+        #expect(padding + card <= window)
+        #expect(padding < 400 + 110)
+        #expect(padding == window - card)
+    }
 }
