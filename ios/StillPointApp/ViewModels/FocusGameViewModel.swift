@@ -38,7 +38,7 @@ final class FocusGameViewModel {
     private(set) var cellCount = 0
 
     private var timer: Timer?
-    private var onEnd: ((FocusSessionResult?) -> Void)?
+    private var onEnd: ((FocusSessionResult?, Int) -> Void)?
 
     var isPlaying: Bool { phase == .playing }
 
@@ -62,7 +62,7 @@ final class FocusGameViewModel {
 
     /// Starts a game on the chosen duration. `viewportHeight` is the space the
     /// view has; the row count is fixed for the whole game.
-    func start(viewportHeight: Int, onEnd: @escaping (FocusSessionResult?) -> Void) {
+    func start(viewportHeight: Int, onEnd: @escaping (FocusSessionResult?, Int) -> Void) {
         guard phase != .playing else { return }
         let now = Self.nowMs(Date())
         let rows = FocusGameLogic.rowsForViewport(viewportHeight)
@@ -102,7 +102,7 @@ final class FocusGameViewModel {
     func backFromSetup() {
         guard phase == .setup else { return }
         phase = .ended
-        onEnd?(nil)
+        onEnd?(nil, 0)
         onEnd = nil
     }
 
@@ -141,11 +141,12 @@ final class FocusGameViewModel {
         nowMs = now
         // Completion is decided from the clock at the moment of End, as on web.
         let saved = FocusGameLogic.result(current, nowMs: now, reason: reason)
+        let hits = current.hits
         phase = .ended
         stop()
         let report = onEnd
         onEnd = nil
-        report?(saved)
+        report?(saved, hits)
     }
 
     private static func nowMs(_ date: Date) -> Int {

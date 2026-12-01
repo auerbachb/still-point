@@ -444,6 +444,7 @@ export function useSessionSaveLifecycle({
   const handleFocusEnd = useCallback(async (
     result: FocusSessionResult | null,
     focusCategory: SavedFocusCategory | null = null,
+    gameScore: number | null = null,
   ) => {
     if (!result) {
       setOverlay(null);
@@ -461,7 +462,7 @@ export function useSessionSaveLifecycle({
           // The goal steps below the same whatever the category: there is one
           // shared focus goal. The plain calendar date, not
           // `creditedPracticeDate` — see `buildFocusSessionRequest`.
-          buildFocusSessionRequest(result, focusActivityDay, focusCategory, getLocalIsoDate()),
+          buildFocusSessionRequest(result, focusActivityDay, focusCategory, getLocalIsoDate(), gameScore),
           crypto.randomUUID(),
           user.id,
           [],

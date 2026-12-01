@@ -152,6 +152,7 @@ final class OfflineSessionQueueTests {
         #expect(loaded.first?.clientSessionId == clientSessionId)
         #expect(loaded.first?.request.sessionType == .standard)
         #expect(loaded.first?.request.focusCategory == nil)
+        #expect(loaded.first?.request.gameScore == nil)
         #expect(!wasMovedAsideAsCorrupt(fileURL))
     }
 

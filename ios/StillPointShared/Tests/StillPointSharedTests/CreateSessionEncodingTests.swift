@@ -190,7 +190,7 @@ extension CreateSessionEncodingTests {
 
         let plain = try JSONEncoder().encode(combinedRequest(nil))
         let object = try #require(JSONSerialization.jsonObject(with: plain) as? [String: Any])
-        for key in ["attentionLog", "breathCount", "focusCategory", "clientSessionId", "ambientSoundSummary"] {
+        for key in ["attentionLog", "breathCount", "gameScore", "focusCategory", "clientSessionId", "ambientSoundSummary"] {
             #expect(object[key] == nil, Comment(rawValue: key))
         }
     }

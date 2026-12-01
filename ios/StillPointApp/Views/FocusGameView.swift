@@ -250,7 +250,7 @@ struct FocusGameView: View {
 
     /// Hands the game's end to the save. Called in the same turn as the End tap, or the
     /// tick that found the countdown run out.
-    private func report(_ result: FocusSessionResult?) {
+    private func report(_ result: FocusSessionResult?, hits: Int) {
         // #854: read here, with the end; the save task runs a turn later.
         let generation = appVM.authGeneration
         let endedAt = Date()
@@ -263,7 +263,8 @@ struct FocusGameView: View {
                 category: .game,
                 focusActivityDay: focusActivityDay,
                 endedAt: endedAt,
-                startedAtGeneration: generation
+                startedAtGeneration: generation,
+                gameScore: result == nil ? nil : hits
             )
             // Same generation check as the save's apply: after an identity change a new
             // account may have started its own game, whose flag this must not clear.

@@ -25,7 +25,7 @@ let userId: string;
 const EXPECTED_SESSION_KEYS = [
   "id", "dayNumber", "sessionType", "duration", "bonusSeconds", "completed",
   "actualTime", "clearPercent", "thoughtCount", "mindStateLog", "attentionLog",
-  "sessionDate", "createdAt", "buddySessionId", "breathCount", "focusCategory", "track", "combined",
+  "sessionDate", "createdAt", "buddySessionId", "breathCount", "focusCategory", "gameScore", "track", "combined",
   "ambientSoundSummary",
 ].sort();
 
