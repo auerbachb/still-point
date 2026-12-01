@@ -75,7 +75,9 @@ private struct WatchCountdownView: View {
                 .monospacedDigit()
                 .minimumScaleFactor(0.6)
                 .accessibilityIdentifier("watch.countdown")
-                .accessibilityLabel(FocusActivity.spokenDuration(model.remaining))
+                .accessibilityLabel("Time remaining")
+                .accessibilityValue(FocusActivity.spokenDuration(model.remaining))
+                .accessibilityAddTraits(.updatesFrequently)
             if model.finished {
                 Button("Save") {
                     model.stop()
