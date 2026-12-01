@@ -63,9 +63,9 @@ struct SessionIntroOverlayView: View {
     private func introRow(icon: String, text: String) -> some View {
         HStack(alignment: .top, spacing: SPSpacing.s2) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(16), weight: .medium))
                 .foregroundStyle(SPColor.greenText)
-                .frame(width: 24, alignment: .center)
+                .frame(minWidth: 24, alignment: .center)
             Text(text)
                 .font(SPFont.serif(15, weight: .light))
                 .foregroundStyle(Color(SPColor.fg3))

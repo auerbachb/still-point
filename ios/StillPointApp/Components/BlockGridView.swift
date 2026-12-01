@@ -74,6 +74,9 @@ struct BlockGridView: View {
                         .font(SPFont.mono(10))
                         .foregroundStyle(Color(SPColor.fg4))
                         .tracking(2)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     // 10-second blocks
                     LazyVGrid(
@@ -129,6 +132,8 @@ struct BlockGridView: View {
             // Label
             Text(block.label)
                 .font(SPFont.mono(fontSize, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
                 .foregroundStyle(
                     isFilled ? SPColor.overlayText
                         : isCurrent ? SPColor.blockLabelOnFill
