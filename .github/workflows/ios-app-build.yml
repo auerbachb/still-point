@@ -10,6 +10,9 @@ name: iOS App Compile
 # On macOS the job compiles the scheme twice: for the simulator, then for a
 # generic iOS device with code signing off, so code behind
 # `#if !targetEnvironment(simulator)` also compiles before merge (issue #926).
+# It also compiles the standalone StillPointWatch scheme for the watchOS
+# simulator and a generic watch, signing off (#1222). The watch app is not
+# embedded in the iOS target, so the TestFlight archive is unchanged.
 
 on:
   pull_request:
@@ -63,8 +66,9 @@ jobs:
           # The `StillPoint` scheme also compiles AppBlockingShared, the
           # StillPointMonitor and StillPointWidget extensions, and the
           # StillPointShared and StillPointModels packages, so a change to
-          # any of them can break the app build.
-          if printf '%s\n' "$files" | grep -E '^(ios/(StillPointApp|AppBlockingShared|StillPointMonitor|StillPointWidget|StillPointShared|StillPointModels)/|ios/project\.yml$|\.github/workflows/ios-app-build\.yml$)' >/dev/null; then
+          # any of them can break the app build. StillPointWatch is a separate
+          # scheme compiled by this job (#1222).
+          if printf '%s\n' "$files" | grep -E '^(ios/(StillPointApp|AppBlockingShared|StillPointMonitor|StillPointWidget|StillPointWatch|StillPointShared|StillPointModels)/|ios/project\.yml$|\.github/workflows/ios-app-build\.yml$)' >/dev/null; then
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"
@@ -76,7 +80,7 @@ jobs:
     # macOS only when we actually compile; a cheap ubuntu runner for the
     # no-op pass so web-only PRs don't burn macOS minutes.
     runs-on: ${{ needs.changes.outputs.app == 'true' && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         if: needs.changes.outputs.app == 'true'
@@ -139,6 +143,35 @@ jobs:
           xcodebuild build \
             -project ios/StillPoint.xcodeproj \
             -scheme StillPoint \
+            -configuration Debug \
+            -destination "${destination}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      # StillPointWatch is not embedded in the iOS app, so the steps above do
+      # not compile it. Signing is off: the target has no provisioning profile,
+      # and this job only needs to compile it (#1222).
+      - name: Compile StillPointWatch (simulator, unsigned)
+        if: needs.changes.outputs.app == 'true'
+        run: |
+          set -euo pipefail
+          destination="generic/platform=watchOS Simulator"
+          echo "Using watchOS compile destination: ${destination} (code signing off)"
+          xcodebuild build \
+            -project ios/StillPoint.xcodeproj \
+            -scheme StillPointWatch \
+            -configuration Debug \
+            -destination "${destination}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Compile StillPointWatch (device, unsigned)
+        if: needs.changes.outputs.app == 'true'
+        run: |
+          set -euo pipefail
+          destination="generic/platform=watchOS"
+          echo "Using watchOS compile destination: ${destination} (code signing off)"
+          xcodebuild build \
+            -project ios/StillPoint.xcodeproj \
+            -scheme StillPointWatch \
             -configuration Debug \
             -destination "${destination}" \
             CODE_SIGNING_ALLOWED=NO
