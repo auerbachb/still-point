@@ -147,6 +147,8 @@ final class StillPointAppUITests: XCTestCase {
             app.otherElements["root.currentView.home"].waitForExistence(timeout: 25),
             "Home did not appear after login"
         )
+        // #1235: the system "Save Password?" sheet would take the Begin tap.
+        dismissSavePasswordPromptIfPresent()
         let beginButton = app.buttons["home.beginButton"]
         XCTAssertTrue(beginButton.waitForExistence(timeout: 8))
         beginButton.tap()

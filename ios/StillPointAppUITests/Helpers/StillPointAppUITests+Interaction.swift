@@ -323,6 +323,29 @@ extension StillPointAppUITests {
         }
     }
 
+    /// #1235: after a login through the form, iOS can show its own
+    /// "Save Password?" sheet over Home (seen on CI: iPhone 17 Pro, iOS 26.5).
+    /// It belongs to the system, not the app, so the app's element tree does
+    /// not show it and a tap aimed at Home lands on the sheet instead. Waits
+    /// up to `timeout` for the sheet's "Not Now" and taps it. The sheet
+    /// arrives a few seconds after Home does, so this is a wait, not one check.
+    func dismissSavePasswordPromptIfPresent(timeout: TimeInterval = 6) {
+        let hosts = ["com.apple.springboard", "com.apple.AuthenticationServicesUI", "com.apple.Passwords"]
+            .map { XCUIApplication(bundleIdentifier: $0) }
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            for host in hosts {
+                let notNow = host.buttons["Not Now"]
+                if notNow.exists {
+                    notNow.tap()
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                    return
+                }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        } while Date() < deadline
+    }
+
     func dismissKeyboardIfPresent(in app: XCUIApplication) {
         let keyboard = app.keyboards.firstMatch
         guard keyboard.exists else { return }
