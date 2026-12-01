@@ -28,9 +28,9 @@ final class HapticCuePlayer {
     /// built per cue — a generator has to be `prepare()`d to fire promptly, and
     /// one created at the moment of the marker arrives noticeably after it.
     /// #1175: the every-second pulse makes per-fire allocation a real cost too.
-    private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
+    /// #1221: `.heavy` is the strongest impact style. The old light and rigid
+    /// generators were the weak fallbacks for the pulse and the minute burst.
     private let heavyHaptic = UIImpactFeedbackGenerator(style: .heavy)
-    private let rigidHaptic = UIImpactFeedbackGenerator(style: .rigid)
     private let notificationHaptic = UINotificationFeedbackGenerator()
     private let isAutoShutdownEnabled: Bool
     private var coreHapticEngine: CHHapticEngine?
@@ -54,9 +54,7 @@ final class HapticCuePlayer {
     /// generator fires late enough that the tap no longer reads as marking the
     /// minute it belongs to.
     func prepare() {
-        lightHaptic.prepare()
         heavyHaptic.prepare()
-        rigidHaptic.prepare()
         notificationHaptic.prepare()
         startCoreHapticsIfNeeded()
     }
@@ -90,15 +88,11 @@ final class HapticCuePlayer {
 
     private func playFallback(_ feedback: HapticPlayback.FallbackFeedback) {
         switch feedback {
-        case .lightImpact:
-            lightHaptic.impactOccurred()
-            lightHaptic.prepare()
         case .heavyImpact:
-            heavyHaptic.impactOccurred()
+            // #1221: 1 is the top of `impactOccurred(intensity:)`. The style
+            // is already `.heavy`, the strongest impact style.
+            heavyHaptic.impactOccurred(intensity: CGFloat(HapticPlayback.maximumImpactIntensity))
             heavyHaptic.prepare()
-        case .rigidImpact:
-            rigidHaptic.impactOccurred()
-            rigidHaptic.prepare()
         case .successNotification:
             notificationHaptic.notificationOccurred(.success)
         }

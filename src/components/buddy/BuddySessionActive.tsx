@@ -380,7 +380,7 @@ export function BuddySessionActive({
                 style={{
                   border: "1px solid var(--accent-amber-border)",
                   background: "none",
-                  color: "var(--accent-amber-border)",
+                  color: "var(--accent-amber-text)",
                   fontFamily: "var(--font-mono)",
                   fontSize: "11px",
                   letterSpacing: "0.15em",

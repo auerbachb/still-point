@@ -5,9 +5,11 @@ import { MindStateBar } from "./MindStateBar";
 import type { SoundPrefs } from "@/lib/audio";
 import { buildBlocks, countdownSeconds, usesMinuteBlocks, type BlockDef } from "@/lib/blockTimerGrid";
 import { loadDisplayPrefs, saveDisplayPrefs } from "@/lib/displayPrefs";
+import { resolveSessionComponentVisibility } from "@/lib/sessionComponentVisibility";
 import { useElapsedClock, type SyncClock } from "@/lib/useElapsedClock";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useSessionCues } from "@/lib/useSessionCues";
+import { SandCarrier } from "./SandCarrier";
 
 type BlockTimerProps = {
   totalSeconds: number;
@@ -63,6 +65,13 @@ export function BlockTimer({
 }: BlockTimerProps) {
   const isMobile = useIsMobile();
   const [showTimer, setShowTimer] = useState(() => loadDisplayPrefs().showTimer);
+  const [sandMode, setSandMode] = useState(() => loadDisplayPrefs().sandAnimation);
+  // #75: optional components follow the saved toggles; minimal view hides them all.
+  const [sessionPrefs] = useState(loadDisplayPrefs);
+  const visible = resolveSessionComponentVisibility(sessionPrefs, minimal);
+  // #662: the sand animation is a solo-sit option; buddy sits (server-synced clocks) keep digits.
+  const sandAvailable = !minimal && syncClock === undefined && controlledElapsed === undefined;
+  const sandVisible = sandAvailable && sandMode;
   const blockSize = isMobile ? 56 : 75;
   const blockLabelSize = isMobile ? 13 : 17;
   const blockGap = 11;
@@ -84,8 +93,9 @@ export function BlockTimer({
   });
 
   useEffect(() => {
-    saveDisplayPrefs({ showTimer });
-  }, [showTimer]);
+    // Read-modify-write so the #75 component toggles saved from Settings survive.
+    saveDisplayPrefs({ ...loadDisplayPrefs(), showTimer, sandAnimation: sandMode });
+  }, [showTimer, sandMode]);
 
   const useMinuteBlocks = usesMinuteBlocks(totalSeconds);
   const blocks = buildBlocks(totalSeconds);
@@ -103,14 +113,20 @@ export function BlockTimer({
     const progress = isCurrent ? (elapsed - block.startTime) / block.duration : isFilled ? 1 : 0;
 
     return (
-      <div key={`${block.type}-${block.startTime}`} style={{
+      <div
+        key={`${block.type}-${block.startTime}`}
+        data-testid="timer-block"
+        data-state={isFilled ? "filled" : isCurrent ? "current" : "empty"}
+        style={{
         width: `${blockSize}px`, height: `${blockSize}px`, borderRadius: "10px",
         position: "relative", overflow: "hidden",
         border: `1px solid ${isFilled ? "var(--accent-green-border)" : isCurrent ? "var(--accent-amber-border)" : "var(--border-1)"}`,
         background: "var(--surface-1)",
         transition: "border-color 0.5s",
       }}>
-        <div style={{
+        <div
+          data-testid="timer-block-fill"
+          style={{
           position: "absolute", bottom: 0, left: 0, right: 0,
           height: `${progress * 100}%`,
           background: isFilled
@@ -119,12 +135,18 @@ export function BlockTimer({
           transition: isFilled ? "height 0.3s" : "none",
           opacity: isFilled ? 0.85 : 0.7,
         }} />
-        <div style={{
+        <div
+          data-testid="timer-block-label"
+          style={{
           position: "absolute", inset: 0,
           display: "flex", alignItems: "center", justifyContent: "center",
           fontSize: `${blockLabelSize}px`,
           fontFamily: "var(--font-mono)",
-          color: isFilled ? "var(--overlay-text)" : "var(--fg-4)",
+          color: isFilled
+            ? "var(--overlay-text)"
+            : isCurrent
+              ? "var(--block-label-current, var(--fg-4))"
+              : "var(--fg-4)",
           fontWeight: 500, zIndex: 1,
         }}>
           {block.label}
@@ -153,21 +175,46 @@ export function BlockTimer({
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: isMobile ? "18px" : "32px" }}>
       <div
         style={{
-          width: "min(560px, calc(100vw - 24px))",
+          width: minimal ? "calc(100vw - 32px)" : "min(560px, calc(100vw - 24px))",
+          containerType: minimal ? "inline-size" : undefined,
           position: "relative",
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
         }}
       >
+        {sandVisible ? (
+          // #662: the inset keeps the carrier and piles clear of the side "sand" toggle.
+          <div data-session-timer-sand style={{ width: "100%", position: "relative", paddingInline: "72px" }}>
+            <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} />
+            <span
+              style={{
+                position: "absolute",
+                width: "1px",
+                height: "1px",
+                padding: 0,
+                margin: "-1px",
+                overflow: "hidden",
+                clip: "rect(0, 0, 0, 0)",
+                whiteSpace: "nowrap",
+                border: 0,
+              }}
+            >
+              {minutes} minutes {seconds} seconds remaining
+            </span>
+          </div>
+        ) : (
         <div
           data-session-timer-digits
           aria-hidden={!digitsVisible}
           style={{
             fontFamily: "var(--font-mono)",
-            fontSize: isMobile ? "min(72px, 19vw)" : "min(120px, 18vw)",
-            fontWeight: 200,
-            letterSpacing: "0.05em",
+            // Reserve the starting minute count's width so digits stay the same size as time elapses.
+            fontSize: minimal
+              ? `min(${150 / (String(Math.floor(totalSeconds / 60)).length + 3)}cqw, 45svh)`
+              : isMobile ? "min(72px, 19vw)" : "min(120px, 18vw)",
+            fontWeight: minimal ? 700 : 200,
+            letterSpacing: minimal ? "normal" : "0.05em",
             color: elapsed >= totalSeconds ? "var(--accent-green)" : "var(--fg)",
             textShadow: elapsed >= totalSeconds ? "0 0 40px var(--accent-green-glow)" : "none",
             transition: "color 0.8s, text-shadow 0.8s, opacity 0.25s ease",
@@ -178,7 +225,8 @@ export function BlockTimer({
         >
           {minutes}:{seconds.toString().padStart(2, "0")}
         </div>
-        {!minimal && (
+        )}
+        {!minimal && !sandVisible && (
         <button
           type="button"
           aria-pressed={showTimer}
@@ -208,10 +256,50 @@ export function BlockTimer({
           {showTimer ? "hide" : "show"}
         </button>
         )}
+        {sandAvailable && (
+        <button
+          type="button"
+          aria-pressed={sandMode}
+          aria-label={sandMode ? "Show numerical timer" : "Show sand animation"}
+          onClick={() => {
+            if (sandMode) {
+              // Returning to digits always shows them, even if they were hidden before the sand view.
+              setShowTimer(true);
+              setSandMode(false);
+            } else {
+              setSandMode(true);
+            }
+          }}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: "50%",
+            transform: "translateY(-50%)",
+            border: "1px solid var(--border-2)",
+            background: "var(--surface-1)",
+            color: "var(--fg-3)",
+            borderRadius: "999px",
+            cursor: "pointer",
+            fontFamily: "var(--font-mono)",
+            fontSize: "11px",
+            letterSpacing: isMobile ? "0.04em" : "0.08em",
+            textTransform: "uppercase",
+            padding: isMobile ? "12px 6px" : "12px 16px",
+            minHeight: "44px",
+            minWidth: "44px",
+            transition: "opacity 0.2s, border-color 0.2s, color 0.2s",
+            opacity: sandMode ? 0.9 : 1,
+          }}
+        >
+          {sandMode ? "digits" : "sand"}
+        </button>
+        )}
       </div>
 
-      {!minimal && (
+      {(visible.mindStateBar || visible.progressBar) && (
       <div style={{ width: boxesAreaWidth, margin: "0 auto", display: "flex", flexDirection: "column", gap: "14px" }}>
+        {visible.mindStateBar && (
+        <div data-session-component="mind-state-bar" style={{ display: "contents" }}>
         <MindStateBar
           elapsed={elapsed}
           totalSeconds={totalSeconds}
@@ -219,7 +307,10 @@ export function BlockTimer({
           currentState={mindState}
           barWidth={boxesAreaWidth}
         />
-        <div style={{ borderTop: "1px solid var(--border-1)", paddingTop: "14px" }}>
+        </div>
+        )}
+        {visible.progressBar && (
+        <div data-session-component="progress-bar" style={{ borderTop: "1px solid var(--border-1)", paddingTop: "14px" }}>
           <div style={{
             height: "8px", borderRadius: "4px", overflow: "hidden",
             background: "var(--surface-2)",
@@ -236,11 +327,12 @@ export function BlockTimer({
             }} />
           </div>
         </div>
+        )}
       </div>
       )}
 
-      {minimal ? null : useMinuteBlocks ? (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
+      {!visible.blockGrid ? null : useMinuteBlocks ? (
+        <div data-session-component="block-grid" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
           <div style={{
             display: "flex", flexWrap: "wrap", gap: blockGap,
             justifyContent: "center", maxWidth: boxesAreaWidth,
@@ -268,7 +360,7 @@ export function BlockTimer({
           </div>
         </div>
       ) : (
-        <div style={{
+        <div data-session-component="block-grid" style={{
           display: "flex", flexWrap: "wrap", gap: blockGap,
           justifyContent: "center", maxWidth: boxesAreaWidth,
         }}>

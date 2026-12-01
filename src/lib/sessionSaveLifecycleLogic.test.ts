@@ -137,6 +137,28 @@ describe("buildFocusSessionRequest (#836)", () => {
     const request = buildFocusSessionRequest({ duration: 600, actualTime: 200, completed: false }, 1, null, "2026-10-27");
     expect(request.focusCategory).toBeNull();
     expect(request.completed).toBe(false);
+    expect(request).not.toHaveProperty("gameScore");
+  });
+
+  test("a game carries its hit count, including zero, and any other category drops it (#1192)", () => {
+    expect(
+      buildFocusSessionRequest({ duration: 300, actualTime: 300, completed: true }, 2, "game", "2026-10-27", 12),
+    ).toMatchObject({ focusCategory: "game", gameScore: 12 });
+
+    expect(
+      buildFocusSessionRequest({ duration: 60, actualTime: 60, completed: true }, 2, "game", "2026-10-27", 0).gameScore,
+    ).toBe(0);
+
+    const reading = buildFocusSessionRequest(
+      { duration: 60, actualTime: 60, completed: true }, 2, "reading", "2026-10-27", 12,
+    );
+    expect(reading.focusCategory).toBe("reading");
+    expect(reading).not.toHaveProperty("gameScore");
+
+    const unscored = buildFocusSessionRequest(
+      { duration: 60, actualTime: 60, completed: true }, 2, "game", "2026-10-27", null,
+    );
+    expect(unscored).not.toHaveProperty("gameScore");
   });
 });
 

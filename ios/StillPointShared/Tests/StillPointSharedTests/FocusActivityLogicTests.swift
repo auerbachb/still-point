@@ -120,9 +120,9 @@ struct FocusActivityLogicTests {
     @Test func testPickerCategoriesMatchSharedFixture() throws {
         let fixture = try loadFixture()
 
-        #expect(FocusCategory.allCases.map(\.rawValue) == fixture.categories.map(\.id))
-        #expect(FocusCategory.allCases.map(\.displayLabel) == fixture.categories.map(\.label))
-        #expect(FocusCategory.allCases.map(\.pickerDescription) == fixture.categories.map(\.description))
+        #expect(FocusCategory.pickerCases.map(\.rawValue) == fixture.categories.map(\.id))
+        #expect(FocusCategory.pickerCases.map(\.displayLabel) == fixture.categories.map(\.label))
+        #expect(FocusCategory.pickerCases.map(\.pickerDescription) == fixture.categories.map(\.description))
     }
 
     // MARK: - Text
@@ -241,6 +241,7 @@ struct FocusActivityLogicTests {
         #expect(request.mindStateLog.isEmpty)
         #expect(request.attentionLog == nil)
         #expect(request.breathCount == nil)
+        #expect(request.gameScore == nil)
         #expect(request.ambientSoundSummary == nil)
         #expect(request.track == .primary)
         #expect(request.clientSessionId == clientSessionId)
@@ -250,6 +251,7 @@ struct FocusActivityLogicTests {
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect((object["sessionType"] as? String) == "focus")
         #expect((object["focusCategory"] as? String) == "listening")
+        #expect(object["gameScore"] == nil)
         #expect((object["dayNumber"] as? Int) == 3)
         #expect((object["completed"] as? Bool) == true)
     }
@@ -325,5 +327,50 @@ struct FocusActivityLogicTests {
         #expect(!WidgetDataStore.sessionCountsForWidgetPractice(session, track: .primary))
         #expect(!WidgetDataStore.sessionCountsForWidgetPractice(session, track: .second))
         #expect(!WidgetDataStore.sessionCountsForServerStreak(session))
+    }
+
+    /// #1192: a game saves its hit count, including zero. Any other category
+    /// drops a score that was passed in, and the key stays off the JSON.
+    @Test func testGameSessionRequestCarriesTheHitCount() throws {
+        let scored = FocusActivity.sessionRequest(
+            result: FocusSessionResult(duration: 300, actualTime: 300, completed: true),
+            category: .game,
+            focusActivityDay: 1,
+            endedAt: october(27, 14),
+            clientSessionId: UUID(),
+            calendar: newYork,
+            gameScore: 12
+        )
+        #expect(scored.focusCategory == .game)
+        #expect(scored.gameScore == 12)
+        let scoredJSON = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(scored)) as? [String: Any])
+        #expect((scoredJSON["gameScore"] as? Int) == 12)
+        #expect((scoredJSON["focusCategory"] as? String) == "game")
+
+        let none = FocusActivity.sessionRequest(
+            result: FocusSessionResult(duration: 60, actualTime: 60, completed: true),
+            category: .game,
+            focusActivityDay: 1,
+            endedAt: october(27, 14),
+            clientSessionId: UUID(),
+            calendar: newYork,
+            gameScore: 0
+        )
+        #expect(none.gameScore == 0)
+        let noneJSON = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(none)) as? [String: Any])
+        #expect((noneJSON["gameScore"] as? Int) == 0)
+
+        let reading = FocusActivity.sessionRequest(
+            result: FocusSessionResult(duration: 60, actualTime: 60, completed: true),
+            category: .reading,
+            focusActivityDay: 1,
+            endedAt: october(27, 14),
+            clientSessionId: UUID(),
+            calendar: newYork,
+            gameScore: 12
+        )
+        #expect(reading.gameScore == nil)
+        let readingJSON = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(reading)) as? [String: Any])
+        #expect(readingJSON["gameScore"] == nil)
     }
 }

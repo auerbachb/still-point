@@ -163,13 +163,16 @@ public enum FocusActivity {
     ///
     /// - Parameter category: what the picker chose, saved as a label only.
     /// - Parameter endedAt: when the session ended.
+    /// - Parameter gameScore: the game's hit count. Sent only for `.game`. Nil
+    ///   leaves the key off the request, so the column stays null.
     public static func sessionRequest(
         result: FocusSessionResult,
         category: FocusCategory?,
         focusActivityDay: Int,
         endedAt: Date,
         clientSessionId: UUID,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        gameScore: Int? = nil
     ) -> CreateSessionRequest {
         CreateSessionRequest(
             dayNumber: max(focusActivityDay, 1),
@@ -182,6 +185,7 @@ public enum FocusActivity {
             thoughtCount: 0,
             mindStateLog: [],
             sessionDate: SessionCalendar.localIsoDate(now: endedAt, calendar: calendar),
+            gameScore: category == .game ? gameScore : nil,
             focusCategory: category,
             clientSessionId: clientSessionId
         )
@@ -250,6 +254,8 @@ extension FocusCategory {
         case .reading: return "One book or article, read without switching away."
         case .writing: return "One piece of writing: a draft, a journal entry, a letter."
         case .listening: return "Music with your eyes closed. Nothing to do but listen."
+        // Not a picker card: the game has its own Home entry. Copy kept for exhaustiveness.
+        case .game: return "A grid-tap attention game: tap each square when it lights up."
         }
     }
 }

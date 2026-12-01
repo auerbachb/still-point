@@ -382,6 +382,44 @@ struct SessionDTOTests {
         #expect(decoded.sessionType == .focus)
         #expect(decoded.focusCategory == .listening)
     }
+
+    /// #1192: category `game` decodes, and the hit count with it. A row saved
+    /// before the score column has no key and reads as nil. Zero is a score.
+    @Test func testFocusCategoryGameAndGameScoreDecode() throws {
+        let withScore = """
+        {
+          "id": "g1", "dayNumber": 1, "sessionType": "focus", "duration": 300, "completed": true,
+          "clearPercent": 0, "thoughtCount": 0, "sessionDate": "2026-10-27",
+          "focusCategory": "game", "gameScore": 12
+        }
+        """.data(using: .utf8)!
+        let scored = try JSONDecoder().decode(SessionDTO.self, from: withScore)
+        #expect(scored.sessionType == .focus)
+        #expect(scored.focusCategory == .game)
+        #expect(scored.gameScore == 12)
+
+        let legacy = """
+        {
+          "id": "g2", "dayNumber": 1, "sessionType": "focus", "duration": 300, "completed": true,
+          "clearPercent": 0, "thoughtCount": 0, "sessionDate": "2026-10-27",
+          "focusCategory": "game"
+        }
+        """.data(using: .utf8)!
+        let old = try JSONDecoder().decode(SessionDTO.self, from: legacy)
+        #expect(old.focusCategory == .game)
+        #expect(old.gameScore == nil)
+
+        let zero = """
+        {
+          "id": "g3", "dayNumber": 1, "sessionType": "focus", "duration": 60, "completed": false,
+          "clearPercent": 0, "thoughtCount": 0, "sessionDate": "2026-10-27",
+          "focusCategory": "game", "gameScore": 0
+        }
+        """.data(using: .utf8)!
+        let none = try JSONDecoder().decode(SessionDTO.self, from: zero)
+        #expect(none.focusCategory == .game)
+        #expect(none.gameScore == 0)
+    }
 }
 
 // MARK: - #896 combined sit

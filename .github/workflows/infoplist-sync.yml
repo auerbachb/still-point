@@ -11,7 +11,7 @@ name: Info.plist sync
 # Despite the check name (required, so it stays frozen — see
 # scripts/ci/sync-main-required-checks.mjs), this is the XcodeGen drift guard
 # for EVERY committed generated file (#872): the Xcode project
-# (ios/StillPoint.xcodeproj) and all three target Info.plists. It runs a pinned
+# (ios/StillPoint.xcodeproj) and each target Info.plist. It runs a pinned
 # XcodeGen release so a Homebrew update can't fake drift. To move the pin,
 # change XCODEGEN_VERSION and XCODEGEN_SHA256 together, regenerate, and commit
 # the regenerated files in the same PR. Contributor rule: edit ios/project.yml,
@@ -72,7 +72,7 @@ jobs:
     steps:
       - name: Checkout
         if: needs.changes.outputs.ios == 'true'
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
