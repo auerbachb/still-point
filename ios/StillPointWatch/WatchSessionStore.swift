@@ -120,7 +120,7 @@ final class WatchSessionStore: ObservableObject {
     func saveCompleted(_ kind: WatchSessionKind, startedAt: Date, now: Date = Date()) {
         let dayNumber = dayNumber(for: kind)
         let duration = duration(for: kind)
-        let sessionDate = SessionCalendar.localTodayIsoDate(now: now)
+        let sessionDate = SessionCalendar.localTodayIsoDate()
         progress.sessions.append(
             WatchSavedSession(
                 id: UUID(),
