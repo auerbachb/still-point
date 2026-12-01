@@ -3,7 +3,7 @@ import Testing
 import StillPointShared
 
 /// #1206 — body, labels, buttons, and settings rows follow the system body
-/// curve. The 80pt countdown grows, but only up to 100pt.
+/// curve up to xxxLarge. The 80pt countdown grows, but only up to 100pt.
 struct DynamicTypeMetricsTests {
 
     @Test func testLargeIsTheDesignSize() {
@@ -25,16 +25,25 @@ struct DynamicTypeMetricsTests {
         #expect(DynamicTypeMetrics.bodyPointSize(for: .accessibility5) == 53)
     }
 
-    @Test func testLabelsAndSettingsRowsScaleWithoutACap() {
-        let factor = 53.0 / 17.0
-        for base in [9.0, 10, 11, 12, 13, 14, 15, 18, 28, 32] {
-            #expect(DynamicTypeMetrics.defaultMaxScale(forBase: base) == nil)
-            let scaled = DynamicTypeMetrics.scaledPointSize(
-                base: base,
-                category: .accessibility5,
-                maxScale: nil
-            )
-            #expect(abs(scaled - base * factor) < 0.001)
+    /// Text follows the body curve through xxxLarge and holds there: the
+    /// accessibility sizes do not grow it further until the layouts reflow.
+    @Test func testLabelsAndSettingsRowsScaleUpToXXXLargeAndHold() {
+        let cap = 23.0 / 17.0
+        #expect(DynamicTypeMetrics.textMaxScale == cap)
+        for base in [9.0, 10, 11, 12, 13, 14, 15, 18, 28, 32, 48] {
+            #expect(DynamicTypeMetrics.defaultMaxScale(forBase: base) == cap)
+            let scale = { (category: DynamicTypeCategory) in
+                DynamicTypeMetrics.scaledPointSize(
+                    base: base,
+                    category: category,
+                    maxScale: DynamicTypeMetrics.defaultMaxScale(forBase: base)
+                )
+            }
+            #expect(abs(scale(.xLarge) - base * 19.0 / 17.0) < 0.001)
+            #expect(abs(scale(.xxxLarge) - base * cap) < 0.001)
+            #expect(scale(.accessibility1) == scale(.xxxLarge))
+            #expect(scale(.accessibility5) == scale(.xxxLarge))
+            #expect(abs(scale(.xSmall) - base * 14.0 / 17.0) < 0.001)
         }
     }
 

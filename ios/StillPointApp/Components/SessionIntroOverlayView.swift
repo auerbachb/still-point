@@ -11,7 +11,7 @@ struct SessionIntroOverlayView: View {
                 .ignoresSafeArea()
 
             // #1206: the copy uses the same scalable text as the rest of the
-            // session. At the largest accessibility size the three rows are
+            // session. At the largest text size on a small phone the three rows are
             // taller than the phone, so the stack scrolls and Begin stays reachable.
             GeometryReader { geo in
                 ScrollView {

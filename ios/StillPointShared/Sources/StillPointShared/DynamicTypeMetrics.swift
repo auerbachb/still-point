@@ -7,10 +7,15 @@ import Foundation
 /// Large is 17pt, so a size chosen at the default text size stays exactly that
 /// size and every other category is `base * (body / 17)`.
 ///
+/// Body text, labels, buttons, and settings rows follow that curve through
+/// xxxLarge (23pt body, 1.35×) and hold there for the five accessibility sizes.
+/// The screens are laid out for fixed sizes: in the Simulator on a 390pt phone
+/// xxxLarge wraps cleanly, while the first accessibility size already breaks
+/// "Username" across two lines in Settings and the largest one squeezes the
+/// session controls into a strip. Raise `textMaxScale` once those rows reflow.
+///
 /// Sizes of 64pt and up — the session countdown is 80, the home day number is
-/// 100 — stop at 1.25×. At the largest accessibility size the countdown is
-/// 100pt. Body text, labels, buttons, and settings rows are all smaller than
-/// that and are not capped.
+/// 100 — stop at 1.25×, so the countdown is at most 100pt.
 public enum DynamicTypeMetrics {
     /// Large, the size iOS uses when the reader has not changed the setting.
     public static let largeBodyPointSize: Double = 17
@@ -20,6 +25,10 @@ public enum DynamicTypeMetrics {
 
     /// Cap for the countdown and the other display sizes. 80 × 1.25 = 100.
     public static let displayMaxScale: Double = 1.25
+
+    /// Cap for everything below `displayPointSizeThreshold`: the xxxLarge
+    /// factor, the largest size the current layouts hold without clipping.
+    public static let textMaxScale: Double = 23.0 / 17.0
 
     public static func bodyPointSize(for category: DynamicTypeCategory) -> Double {
         switch category {
@@ -38,10 +47,10 @@ public enum DynamicTypeMetrics {
         }
     }
 
-    /// `nil` for body, labels, buttons, and settings rows. `displayMaxScale` for
-    /// a design size of `displayPointSizeThreshold` or more.
+    /// `textMaxScale` for body, labels, buttons, and settings rows.
+    /// `displayMaxScale` for a design size of `displayPointSizeThreshold` or more.
     public static func defaultMaxScale(forBase base: Double) -> Double? {
-        base >= displayPointSizeThreshold ? displayMaxScale : nil
+        base >= displayPointSizeThreshold ? displayMaxScale : textMaxScale
     }
 
     /// `base` at `.large`. Smaller categories shrink, larger ones grow, and
