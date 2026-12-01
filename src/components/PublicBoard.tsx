@@ -119,7 +119,7 @@ export function PublicBoard({ currentUsername }: PublicBoardProps) {
                 minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
               }}>
                 {user.username}{" "}
-                {isMe && <span style={{ fontSize: "11px", opacity: 0.5 }}>(you)</span>}
+                {isMe && <span style={{ fontSize: "11px", color: "var(--fg-3)" }}>(you)</span>}
               </span>
               <span style={{
                 fontFamily: "var(--font-mono)",

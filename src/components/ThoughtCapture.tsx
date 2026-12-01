@@ -66,7 +66,7 @@ export function ThoughtCapture({ onSave, onCancel }: ThoughtCaptureProps) {
         <button type="button" onClick={handleSave} style={{
           background: "var(--accent-amber-bg)",
           border: "1px solid var(--accent-amber-muted)",
-          color: "var(--accent-amber)",
+          color: "var(--accent-amber-text)",
           fontFamily: "var(--font-mono)",
           fontSize: "11px", letterSpacing: "0.1em", textTransform: "uppercase",
           cursor: "pointer", padding: "6px 16px", borderRadius: "12px",

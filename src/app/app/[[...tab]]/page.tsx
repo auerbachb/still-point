@@ -665,7 +665,7 @@ export default function StillPoint() {
           steps the focus goal and reaches History like any focus activity. */}
       {overlay === "focusGames" && (
         <FocusGamesView
-          onEnd={(result) => handleFocusEnd(result, FOCUS_GAME_CATEGORY)}
+          onEnd={(result, gameScore) => handleFocusEnd(result, FOCUS_GAME_CATEGORY, gameScore ?? null)}
           onPlayingChange={setFocusGamePlaying}
         />
       )}

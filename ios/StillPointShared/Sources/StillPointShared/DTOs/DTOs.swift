@@ -175,6 +175,9 @@ public struct SessionDTO: Codable, Sendable {
     public let buddySessionId: String?
     /// Number of full breaths counted during a breath session (nil for non-breath sessions).
     public let breathCount: Int?
+    /// #1192: hit count for a focus game. Nil for every other session, and for a
+    /// game saved before the column existed. Zero is a real score.
+    public let gameScore: Int?
     /// #837: what a focus session was for; nil for every other type, for a focus
     /// session saved without one, and for a category this build does not know.
     public let focusCategory: FocusCategory?
@@ -207,6 +210,7 @@ public struct SessionDTO: Codable, Sendable {
         createdAt: String? = nil,
         buddySessionId: String?,
         breathCount: Int? = nil,
+        gameScore: Int? = nil,
         focusCategory: FocusCategory? = nil,
         track: Track? = nil,
         ambientSoundSummary: AmbientSoundSummary? = nil,
@@ -228,6 +232,7 @@ public struct SessionDTO: Codable, Sendable {
         self.createdAt = createdAt
         self.buddySessionId = buddySessionId
         self.breathCount = breathCount
+        self.gameScore = gameScore
         self.focusCategory = focusCategory
         self.track = track
         self.ambientSoundSummary = ambientSoundSummary
@@ -266,6 +271,7 @@ public struct SessionDTO: Codable, Sendable {
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         buddySessionId = try c.decodeIfPresent(String.self, forKey: .buddySessionId)
         breathCount = try c.decodeIfPresent(Int.self, forKey: .breathCount)
+        gameScore = try c.decodeIfPresent(Int.self, forKey: .gameScore)
         ambientSoundSummary = try? c.decode(AmbientSoundSummary.self, forKey: .ambientSoundSummary)
         moodMatrix = try? c.decode([String: MoodMatrixEntry].self, forKey: .moodMatrix)
         combined = try? c.decode(Bool.self, forKey: .combined)
@@ -274,7 +280,7 @@ public struct SessionDTO: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, dayNumber, sessionType, duration, bonusSeconds, completed, actualTime
         case clearPercent, thoughtCount, mindStateLog, attentionLog, sessionDate
-        case createdAt, buddySessionId, breathCount, focusCategory, track, ambientSoundSummary
+        case createdAt, buddySessionId, breathCount, gameScore, focusCategory, track, ambientSoundSummary
         case moodMatrix, combined
     }
 }
@@ -434,6 +440,10 @@ public struct CreateSessionRequest: Codable, Sendable {
     public let sessionDate: String
     /// Number of full breaths counted. Only sent for `.breath` sessions; nil otherwise.
     public let breathCount: Int?
+    /// #1192: hit count for a focus game. Left out of the JSON when nil, so a
+    /// queue entry written before the score, and every non-game request, encode
+    /// as they did before. Zero is a score and is sent.
+    public let gameScore: Int?
     /// #837: what a focus session was for. Left out of the JSON when nil (the
     /// server stores that as no category, and ignores the field for every other
     /// session type). Queue entries written before this field decode it as nil.
@@ -463,6 +473,7 @@ public struct CreateSessionRequest: Codable, Sendable {
         attentionLog: [AttentionEntry]? = nil,
         sessionDate: String,
         breathCount: Int? = nil,
+        gameScore: Int? = nil,
         focusCategory: FocusCategory? = nil,
         track: Track = .primary,
         clientSessionId: UUID? = nil,
@@ -481,6 +492,7 @@ public struct CreateSessionRequest: Codable, Sendable {
         self.attentionLog = attentionLog
         self.sessionDate = sessionDate
         self.breathCount = breathCount
+        self.gameScore = gameScore
         self.focusCategory = focusCategory
         self.track = track
         self.clientSessionId = clientSessionId
@@ -505,6 +517,7 @@ public struct CreateSessionRequest: Codable, Sendable {
         attentionLog = try c.decodeIfPresent([AttentionEntry].self, forKey: .attentionLog)
         sessionDate = try c.decode(String.self, forKey: .sessionDate)
         breathCount = try c.decodeIfPresent(Int.self, forKey: .breathCount)
+        gameScore = try c.decodeIfPresent(Int.self, forKey: .gameScore)
         focusCategory = try c.decodeIfPresent(FocusCategory.self, forKey: .focusCategory)
         track = try c.decode(Track.self, forKey: .track)
         clientSessionId = try c.decodeIfPresent(UUID.self, forKey: .clientSessionId)
@@ -526,6 +539,7 @@ public struct CreateSessionRequest: Codable, Sendable {
         try c.encodeIfPresent(attentionLog, forKey: .attentionLog)
         try c.encode(sessionDate, forKey: .sessionDate)
         try c.encodeIfPresent(breathCount, forKey: .breathCount)
+        try c.encodeIfPresent(gameScore, forKey: .gameScore)
         try c.encodeIfPresent(focusCategory, forKey: .focusCategory)
         try c.encode(track, forKey: .track)
         try c.encodeIfPresent(clientSessionId, forKey: .clientSessionId)
@@ -538,7 +552,7 @@ public struct CreateSessionRequest: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case dayNumber, sessionType, duration, bonusSeconds, completed, actualTime
         case clearPercent, thoughtCount, mindStateLog, attentionLog, sessionDate
-        case breathCount, focusCategory, track, clientSessionId, ambientSoundSummary
+        case breathCount, gameScore, focusCategory, track, clientSessionId, ambientSoundSummary
         case combined
     }
 }

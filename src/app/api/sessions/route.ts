@@ -52,6 +52,7 @@ export const GET = withApiHandler("Get sessions", async (request: NextRequest) =
     buddySessionId: sessions.buddySessionId,
     breathCount: sessions.breathCount,
     focusCategory: sessions.focusCategory,
+    gameScore: sessions.gameScore,
     track: sessions.track,
     combined: sessions.combined,
     ambientSoundSummary: sessions.ambientSoundSummary,
@@ -131,6 +132,17 @@ export const POST = withApiHandler("Create session", async (request: NextRequest
   // every other type stores null whatever was sent. `undefined` is a value that
   // is not a category.
   const focusCategory = sessionType === "focus" ? parseOptionalFocusCategory(body.focusCategory) : null;
+  // #1192: the game's hit count, read only for a focus game, as `breathCount`
+  // is only for breath. Zero is a score. Missing, non-finite, or sent on any
+  // other session stores null.
+  const gameScoreRaw = body.gameScore;
+  const gameScore =
+    sessionType === "focus" &&
+    focusCategory === "game" &&
+    typeof gameScoreRaw === "number" &&
+    Number.isFinite(gameScoreRaw)
+      ? Math.min(2_147_483_647, Math.max(0, Math.floor(gameScoreRaw)))
+      : null;
   const bonusSecondsRaw = body.bonusSeconds;
   const bonusSeconds =
     typeof bonusSecondsRaw === "number" && Number.isFinite(bonusSecondsRaw)
@@ -191,6 +203,7 @@ export const POST = withApiHandler("Create session", async (request: NextRequest
       thoughtCount: thoughtCount ?? 0,
       breathCount,
       focusCategory,
+      gameScore,
       mindStateLog: mindStateLog ?? [],
       attentionLog: Array.isArray(attentionLog) ? attentionLog : null,
       ambientSoundSummary,

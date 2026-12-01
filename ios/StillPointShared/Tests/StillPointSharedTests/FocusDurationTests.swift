@@ -144,6 +144,9 @@ struct FocusDurationTests {
         #expect(FocusCategory.sessionLabel(for: .reading) == "Focus \u{00B7} Reading")
         #expect(FocusCategory.sessionLabel(for: .writing) == "Focus \u{00B7} Writing")
         #expect(FocusCategory.sessionLabel(for: .listening) == "Focus \u{00B7} Listening")
+        #expect(FocusCategory.sessionLabel(for: .game) == "Focus \u{00B7} Game")
+        #expect(FocusCategory.game.rawValue == "game")
+        #expect(!FocusCategory.pickerCases.contains(.game))
         #expect(FocusCategory.sessionLabel(for: nil) == "Focus")
     }
 }

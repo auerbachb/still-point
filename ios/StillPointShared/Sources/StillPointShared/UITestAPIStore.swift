@@ -454,6 +454,8 @@ actor UITestAPIStore {
             sessionDate: data.sessionDate,
             createdAt: nil,
             buddySessionId: nil,
+            // #1192: as `POST /api/sessions` does, the hit count is kept only on a focus game.
+            gameScore: data.sessionType == .focus && data.focusCategory == .game ? data.gameScore : nil,
             // #839: as `POST /api/sessions` does, a category is kept only on a focus session.
             focusCategory: data.sessionType == .focus ? data.focusCategory : nil,
             track: data.track,
@@ -881,6 +883,7 @@ private extension SessionDTO {
             createdAt: createdAt,
             buddySessionId: buddySessionId,
             breathCount: breathCount,
+            gameScore: gameScore,
             focusCategory: focusCategory,
             track: track,
             ambientSoundSummary: ambientSoundSummary,

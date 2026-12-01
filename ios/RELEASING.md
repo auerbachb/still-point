@@ -69,7 +69,7 @@ This section owns the version and build-number rules; other sections link here.
 committed so local tools (Xcode, `xcodebuild test`, Fastlane, the UI tests) work from a fresh clone:
 
 - `ios/StillPoint.xcodeproj/` (`project.pbxproj` and the workspace data)
-- `ios/StillPointApp/Info.plist`, `ios/StillPointMonitor/Info.plist`, `ios/StillPointWidget/Info.plist`
+- `ios/StillPointApp/Info.plist`, `ios/StillPointMonitor/Info.plist`, `ios/StillPointWidget/Info.plist`, `ios/StillPointWatch/Info.plist`
 
 Rules:
 

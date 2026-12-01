@@ -20,11 +20,18 @@ export function CueModeControl({
   onChange,
   testId,
   onlyYou = false,
+  compact = false,
 }: {
   prefs: SoundPrefs;
   onChange: (mode: CueMode) => void;
   testId: string;
   onlyYou?: boolean;
+  /**
+   * Shorter segment padding. The solo session row uses this below 360px so
+   * tick, haptic, voice, chime, and end share one line (#1211). Labels stay
+   * intact; each segment still has a 44px minimum.
+   */
+  compact?: boolean;
 }) {
   const selected = cueModeOf(prefs);
   return (
@@ -86,7 +93,7 @@ export function CueModeControl({
               fontFamily: "var(--font-mono)",
               fontSize: "10px",
               letterSpacing: "0.06em",
-              padding: "0 12px",
+              padding: compact ? "0 6px" : "0 12px",
               minHeight: "44px",
               minWidth: "44px",
             }}
