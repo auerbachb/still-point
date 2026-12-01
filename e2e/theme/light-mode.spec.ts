@@ -213,8 +213,8 @@ async function expectOverlayTextOnFills(page: Page, kind: "blocks" | "history") 
       const stops: Rgba[] = [];
       for (const match of img.matchAll(/rgba?\(([^)]+)\)|#[0-9a-fA-F]{3,8}/g)) {
         if (match[1]) {
-          const parts = match[1].split(/[,\s/]+/).map((part) => Number(part.trim())).filter((part) => part !== "");
-          const nums = parts.filter((part) => Number.isFinite(part));
+          const parts = match[1].split(/[,\s/]+/).map((part) => part.trim()).filter((part) => part !== "");
+          const nums = parts.map(Number).filter((part) => Number.isFinite(part));
           if (nums.length >= 3) {
             stops.push({ r: nums[0], g: nums[1], b: nums[2], a: nums.length > 3 ? nums[3] : 1 });
           }
