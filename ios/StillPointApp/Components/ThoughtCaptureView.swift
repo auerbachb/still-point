@@ -24,7 +24,7 @@ struct ThoughtCaptureView: View {
                     onDismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(12), weight: .medium))
                         .foregroundStyle(Color(SPColor.fg4))
                         .frame(width: Self.minTapTarget, height: Self.minTapTarget)
                         .contentShape(Rectangle())

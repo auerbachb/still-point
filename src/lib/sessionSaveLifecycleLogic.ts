@@ -141,6 +141,7 @@ export function buildFocusSessionRequest(
   focusActivityDay: number,
   focusCategory: SavedFocusCategory | null,
   calendarDate: string,
+  gameScore: number | null = null,
 ): SessionSaveRequest {
   return {
     dayNumber: focusActivityDay,
@@ -154,6 +155,10 @@ export function buildFocusSessionRequest(
     thoughtCount: 0,
     mindStateLog: [],
     sessionDate: calendarDate,
+    // #1192: the hit count travels only with a game. Left off every other
+    // request, and off a game that has no score, so the key stays absent and
+    // the column stays null. Zero is a score and is sent.
+    ...(focusCategory === "game" && typeof gameScore === "number" ? { gameScore } : {}),
   };
 }
 

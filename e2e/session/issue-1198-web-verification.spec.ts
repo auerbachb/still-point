@@ -343,10 +343,8 @@ test.describe("#688 sound toggle pills @320px", () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  // #688 acceptance: all four pills on one line at 320px. The two data-sound-toggle
-  // pills wrap onto two rows here (measured tops 421px and 472px at 320px on
-  // mobile-chromium-narrow). Tracked in Issue #1211; stays fixme until the layout is fixed.
-  test.fixme("pills stay on one row at 320px (#688 acceptance, currently wraps)", async ({ page, ensureLoggedIn }) => {
+  // #688 acceptance: the sound controls stay on one line at 320px (#1211).
+  test("pills stay on one row at 320px", async ({ page, ensureLoggedIn }) => {
     await ensureLoggedIn();
     await tap(beginButton(page));
 
@@ -357,6 +355,8 @@ test.describe("#688 sound toggle pills @320px", () => {
     for (let i = 0; i < count; i += 1) {
       tops.push((await toggles.nth(i).boundingBox())!.y);
     }
+    const cueTop = (await page.getByTestId("session.cueMode").boundingBox())!.y;
+    tops.push(cueTop);
     expect(Math.max(...tops) - Math.min(...tops), `pill tops=${tops.join(",")}`).toBeLessThanOrEqual(3);
   });
 

@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 const inlineLinkButton: CSSProperties = {
   background: "none",
   border: "none",
-  color: "var(--accent-amber)",
+  color: "var(--accent-amber-text)",
   cursor: "pointer",
   font: "inherit",
   padding: 0,
@@ -23,7 +23,7 @@ export function AudioBlockedBanner({ onEnableLocalAudio }: AudioBlockedBannerPro
         margin: 0,
         maxWidth: "340px",
         fontSize: "11px",
-        color: "var(--accent-amber)",
+        color: "var(--accent-amber-text)",
         fontFamily: "var(--font-mono)",
         letterSpacing: "0.04em",
         textAlign: "center",

@@ -90,11 +90,13 @@ public enum HapticCueLogic {
     /// that inequality is the point of the type, and `HapticCueLogicTests`
     /// asserts it directly.
     public enum Intensity: String, Sendable, Equatable, CaseIterable {
-        /// #1175: a single tiny tap, light enough to repeat every second.
+        /// #1175: the every-second cue. #1221 plays it at full strength; the
+        /// shape lives in `HapticPlayback`.
         case pulse
         /// A firm buzz for each ten-second mark.
         case marker
-        /// #1179: the crisp, rapid taps of the minute countdown burst.
+        /// #1179: the rapid taps of the minute countdown burst. #1221 plays
+        /// each tap at full strength.
         case burst
         /// The end of the sit — a different shape again.
         case pronounced

@@ -3,8 +3,6 @@ import StillPointShared
 import UIKit
 
 struct SessionView: View {
-    /// Space reserved when tracking info, secondary controls, and thumb-reach holds are visible.
-    private static let bottomOverlayReserveWithControls: CGFloat = 300
     /// Minimum vertical hit target for hold-to-track controls (Apple HIG ~44pt+).
     private static let thumbReachHoldMinHeight: CGFloat = 56
     /// Minimum tap target for sound toggles and the bottom-bar icon buttons
@@ -24,6 +22,13 @@ struct SessionView: View {
     /// #1190: opt-in sand-carrier display for the full solo view, seeded from the
     /// persisted preference at init and written back when the toggle is tapped.
     @State private var sandAnimation: Bool
+    /// #1203: measured height of the tracking bar and control panel. The estimate
+    /// holds the first frame so the timer does not draw under the pills.
+    @State private var secondaryChromeHeight = CGFloat(SessionControlLayout.estimatedSecondaryHeight)
+    /// #1203: measured height of the hold row or the unlock explainer.
+    @State private var pinnedChromeHeight = CGFloat(SessionControlLayout.estimatedPinnedHeight)
+    /// Measured thought-capture card, so a short window can keep it on screen.
+    @State private var thoughtCaptureCardHeight: CGFloat = 0
     /// #75: which optional components render. Minimal view overrides the saved toggles.
     private var screenVisibility: SessionScreenPrefs {
         vm.sessionScreenPrefs.resolved(minimal: minimalView)
@@ -67,134 +72,72 @@ struct SessionView: View {
         ZStack {
             SPColor.bg.ignoresSafeArea()
 
+            // #1215: which optional components render, read from the same resolved
+            // visibility that gates them below, so UI tests can assert on it. Present
+            // only in UI test mode, so production's accessibility tree is unchanged.
+            if ProcessInfo.processInfo.environment["SP_UI_TEST_MODE"] == "1" {
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("session.screenComponentsMarker")
+                    .accessibilityValue(screenComponentsSummary)
+            }
+
             GeometryReader { geo in
-                let contentHeight = max(0, geo.size.height - bottomOverlayReserve)
-
-                VStack(spacing: 0) {
-                    // Main content — fits in viewport above controls
-                    VStack(spacing: SPSpacing.s3) {
-                        if minimalView {
-                            Spacer(minLength: 0)
-                        }
-
-                        // Timer display. #1190: in the full view with sand on, the carrier
-                        // scene shows the sit and the digits go transparent. The Text stays
-                        // in the tree so `session.timerLabel` and its "Time remaining"
-                        // label still answer VoiceOver and UI tests.
-                        ZStack {
-                            if sandShown {
-                                SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds))
-                            }
-                            Text(vm.timeString)
-                                .font(SPFont.timerDisplay)
-                                .foregroundStyle(
-                                    vm.isComplete ? SPColor.green : Color(SPColor.fg)
-                                )
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                                .opacity(sandShown ? 0 : 1)
-                                .accessibilityIdentifier("session.timerLabel")
-                                .accessibilityLabel("Time remaining \(vm.timeString)")
-                                // Visibility state for UI tests: "sand" hides the digits.
-                                .accessibilityValue(sandShown ? "sand" : "digits")
-                        }
-
-                        // #669: minimal view is the countdown alone — everything below
-                        // it is chrome and goes away until the user taps to come back.
-                        if minimalView {
-                            minimalViewHint
-                            Spacer(minLength: 0)
-                        } else {
-                            sandToggleButton
-
-                            // #75: each optional component is dropped from the tree when hidden,
-                            // so the remaining ones reflow without empty gaps.
-
-                            // 60-second progress bar
-                            if screenVisibility.showProgressBar {
-                                progressBar
-                            }
-
-                            // Block grid — dynamic sizing to fill available space
-                            if screenVisibility.showBlockGrid {
-                                BlockGridView(
-                                    blocks: vm.blocks,
-                                    elapsed: vm.elapsed,
-                                    totalSeconds: vm.totalSeconds,
-                                    availableHeight: contentHeight * 0.4,
-                                    availableWidth: geo.size.width - SPSpacing.s2 * 2
-                                )
-                                .padding(.horizontal, SPSpacing.s2)
-                            }
-
-                            // Mind state bar
-                            if screenVisibility.showMindStateBar {
-                                MindStateBarView(
-                                    elapsed: vm.elapsed,
-                                    totalSeconds: vm.totalSeconds,
-                                    mindStateLog: vm.mindStateLog,
-                                    currentMindState: vm.mindState
-                                )
-                            }
-
-                            // Status label
-                            if screenVisibility.showStatusLabel {
-                                Text(vm.statusLabel.uppercased())
-                                    .font(SPFont.mono(14))
-                                    .foregroundStyle(Color(SPColor.fg3))
-                                    .tracking(2)
-                            }
-                        }
-                    }
-                    .frame(height: contentHeight)
-                    .padding(.top, SPSpacing.s1)
-                }
+                sessionScreen(in: geo)
             }
 
-            // Bottom chrome: secondary controls above; primary hold targets pinned to thumb-reach zone.
-            // #669: all of it is hidden in minimal view.
-            if !minimalView {
-                VStack(spacing: 0) {
-                    Spacer()
-                    if sessionInProgress {
-                        sessionTrackingInfoBar
-                    }
-                    controlPanel
-                        .opacity(secondaryChromeDimmed ? 0.32 : 1)
-                        .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
-                    if sessionInProgress {
-                        // #526: show hold cluster only when unlocked and not hidden by the user.
-                        if appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster {
-                            thumbReachHoldControls
-                        } else if !appVM.trackingControlPrefsManager.trackingControlsUnlocked {
-                            trackingUnlockExplainer
-                        }
-                        // else: unlocked but hidden by user preference — show nothing.
-                    }
-                    Color.clear
-                        .frame(width: 1, height: 1)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityIdentifier("session.secondaryChromeMarker")
-                        .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
-                }
-                .allowsHitTesting(!vm.showIntroOverlay)
-                .animation(.easeInOut(duration: 0.3), value: vm.controlsVisible)
-            }
-
-            // Thought capture after releasing a distraction hold
+            // Thought capture after releasing a distraction hold.
+            // #1224: in landscape the card stays in the timer column so it does
+            // not cover the control column.
             if vm.showPostDistractionCapture {
-                VStack {
-                    Spacer()
-                    ThoughtCaptureView(
-                        onCapture: { text in
-                            vm.captureThought(text)
-                        },
-                        onDismiss: {
-                            vm.dismissPostDistractionCapture()
+                GeometryReader { geo in
+                    let sideBySide = SessionControlLayout.chromeLayout(
+                        width: Double(geo.size.width),
+                        height: Double(geo.size.height)
+                    ) == .sideBySide
+                    let column = CGFloat(SessionControlLayout.sideColumnWidth(windowWidth: Double(geo.size.width)))
+                    HStack(spacing: 0) {
+                        VStack {
+                            Spacer()
+                            ThoughtCaptureView(
+                                onCapture: { text in
+                                    vm.captureThought(text)
+                                },
+                                onDismiss: {
+                                    vm.dismissPostDistractionCapture()
+                                }
+                            )
+                            .background {
+                                GeometryReader { proxy in
+                                    Color.clear.preference(
+                                        key: ThoughtCaptureCardHeightKey.self,
+                                        value: proxy.size.height
+                                    )
+                                }
+                            }
+                            .padding(.horizontal, SPSpacing.s4)
+                            // Side-by-side keeps a fixed gap: the controls are
+                            // beside the card, not under it. Portrait clears
+                            // only the controls that are actually on screen.
+                            .padding(
+                                .bottom,
+                                sideBySide
+                                    ? SPSpacing.s4
+                                    : portraitThoughtCapturePadding(windowHeight: geo.size.height)
+                            )
                         }
-                    )
-                    .padding(.horizontal, SPSpacing.s4)
-                    .padding(.bottom, thoughtCaptureBottomPadding)
+                        .frame(maxWidth: .infinity)
+                        if sideBySide {
+                            Color.clear
+                                .frame(width: column)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                }
+                .onPreferenceChange(ThoughtCaptureCardHeightKey.self) { newValue in
+                    guard newValue > 1, abs(newValue - thoughtCaptureCardHeight) > 0.5 else { return }
+                    thoughtCaptureCardHeight = newValue
                 }
                 .transition(.opacity)
             }
@@ -544,20 +487,276 @@ struct SessionView: View {
             && attentionManager.didReceiveSample
     }
 
-    private var bottomOverlayReserve: CGFloat {
-        // #669: minimal view has no bottom chrome, so the timer gets the whole screen.
-        minimalView ? 0 : Self.bottomOverlayReserveWithControls
-    }
-
-    private var thoughtCaptureBottomPadding: CGFloat {
-        // Keep capture card stable while typing even if controls auto-hide.
+    /// Portrait inset. Minimal view has no chrome. Otherwise the card sits
+    /// above the visible bottom stack, and a card taller than the leftover
+    /// band stays inside the window instead of scrolling off the top.
+    private func portraitThoughtCapturePadding(windowHeight: CGFloat) -> CGFloat {
         if minimalView {
             return Self.minimalViewCaptureBottomPadding
         }
-        if vm.showPostDistractionCapture {
-            return Self.bottomOverlayReserveWithControls + SPSpacing.s2
+        return CGFloat(SessionControlLayout.thoughtCaptureBottomPadding(
+            windowHeight: Double(windowHeight),
+            secondaryHeight: Double(secondaryChromeHeight),
+            pinnedHeight: Double(pinnedChromeHeight),
+            cardHeight: Double(thoughtCaptureCardHeight),
+            gap: Double(SPSpacing.s2)
+        ))
+    }
+
+    // MARK: - Session layout (#1203 / #1224)
+
+    /// Portrait keeps the timer above a bottom stack. A short, wide window
+    /// (a rotated phone) puts the timer on the left and the controls on the right.
+    @ViewBuilder
+    private func sessionScreen(in geo: GeometryProxy) -> some View {
+        let placement = SessionControlLayout.chromeLayout(
+            width: Double(geo.size.width),
+            height: Double(geo.size.height)
+        )
+        if !minimalView && placement == .sideBySide {
+            landscapeScreen(in: geo)
+        } else {
+            portraitScreen(in: geo)
         }
-        return bottomOverlayReserve + SPSpacing.s2
+    }
+
+    @ViewBuilder
+    private func portraitScreen(in geo: GeometryProxy) -> some View {
+        if minimalView {
+            timerColumn(width: geo.size.width, height: geo.size.height, sideBySide: false)
+        } else {
+            // The timer takes whatever the controls do not. The controls stay
+            // their own height, so a wrapped grid cannot cover the countdown.
+            VStack(spacing: 0) {
+                ScrollView {
+                    timerColumn(width: geo.size.width, height: geo.size.height, sideBySide: false)
+                }
+                .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+                .layoutPriority(1)
+                .frame(minHeight: CGFloat(SessionControlLayout.minimumTimerBand))
+                portraitChrome(in: geo)
+            }
+        }
+    }
+
+    private func landscapeScreen(in geo: GeometryProxy) -> some View {
+        let column = CGFloat(SessionControlLayout.sideColumnWidth(windowWidth: Double(geo.size.width)))
+        let timerWidth = max(0, geo.size.width - column)
+        return HStack(alignment: .top, spacing: 0) {
+            landscapeTimer(width: timerWidth, height: geo.size.height)
+            sideChrome(height: geo.size.height)
+                .frame(width: column)
+        }
+    }
+
+    /// Centers the countdown in the left column and scrolls only if the
+    /// optional components are taller than the window.
+    private func landscapeTimer(width: CGFloat, height: CGFloat) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                timerColumn(width: width, height: height, sideBySide: true)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: height)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        .frame(width: width, height: height)
+    }
+
+    private func timerColumn(width: CGFloat, height: CGFloat, sideBySide: Bool) -> some View {
+        let gridHeight = sideBySide ? min(height * 0.22, 88) : min(height * 0.2, 140)
+        return VStack(spacing: sideBySide ? SPSpacing.s2 : SPSpacing.s3) {
+            if minimalView {
+                Spacer(minLength: 0)
+            }
+
+            // Timer display. #1190: in the full view with sand on, the carrier
+            // scene shows the sit and the digits go transparent. The Text stays
+            // in the tree so `session.timerLabel` and its "Time remaining"
+            // label still answer VoiceOver and UI tests.
+            ZStack {
+                if sandShown {
+                    SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds))
+                }
+                Text(vm.timeString)
+                    .font(minimalView
+                        ? SPFont.mono(min(width * 1.5 / CGFloat(String(vm.totalSeconds / 60).count + 3), height * 0.45), weight: .bold)
+                        : SPFont.timerDisplay)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(
+                        vm.isComplete ? SPColor.green : Color(SPColor.fg)
+                    )
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .opacity(sandShown ? 0 : 1)
+                    .accessibilityIdentifier("session.timerLabel")
+                    .accessibilityLabel("Time remaining \(vm.timeString)")
+                    // Visibility state for UI tests: "sand" hides the digits.
+                    .accessibilityValue(sandShown ? "sand" : "digits")
+            }
+
+            // #669: minimal view is the countdown alone — everything below
+            // it is chrome and goes away until the user taps to come back.
+            if minimalView {
+                minimalViewHint
+                Spacer(minLength: 0)
+            } else {
+                sandToggleButton
+
+                // #75: each optional component is dropped from the tree when hidden,
+                // so the remaining ones reflow without empty gaps.
+
+                if screenVisibility.showProgressBar {
+                    progressBar
+                }
+
+                if screenVisibility.showBlockGrid {
+                    BlockGridView(
+                        blocks: vm.blocks,
+                        elapsed: vm.elapsed,
+                        totalSeconds: vm.totalSeconds,
+                        availableHeight: gridHeight,
+                        availableWidth: width - SPSpacing.s2 * 2
+                    )
+                    .padding(.horizontal, SPSpacing.s2)
+                }
+
+                if screenVisibility.showMindStateBar {
+                    MindStateBarView(
+                        elapsed: vm.elapsed,
+                        totalSeconds: vm.totalSeconds,
+                        mindStateLog: vm.mindStateLog,
+                        currentMindState: vm.mindState
+                    )
+                }
+
+                if screenVisibility.showStatusLabel {
+                    Text(vm.statusLabel.uppercased())
+                        .font(SPFont.mono(14))
+                        .foregroundStyle(Color(SPColor.fg3))
+                        .tracking(2)
+                        .accessibilityIdentifier("session.statusLabel")
+                }
+            }
+        }
+        .padding(.top, SPSpacing.s1)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .frame(height: minimalView ? height : nil, alignment: .top)
+    }
+
+    private func portraitChrome(in geo: GeometryProxy) -> some View {
+        let scrolls = SessionControlLayout.secondaryChromeScrolls(
+            windowHeight: Double(geo.size.height),
+            secondaryHeight: Double(secondaryChromeHeight),
+            pinnedHeight: Double(pinnedChromeHeight)
+        )
+        let secondaryViewport = max(
+            0,
+            geo.size.height - pinnedChromeHeight - CGFloat(SessionControlLayout.minimumTimerBand)
+        )
+        return VStack(spacing: 0) {
+            if scrolls {
+                ScrollView {
+                    secondaryChrome
+                }
+                .frame(height: secondaryViewport)
+            } else {
+                secondaryChrome
+            }
+            pinnedChrome
+        }
+        .frame(
+            maxHeight: geo.size.height - CGFloat(SessionControlLayout.minimumTimerBand),
+            alignment: .bottom
+        )
+        .overlay(alignment: .bottomLeading) {
+            chromeMarker
+        }
+        .allowsHitTesting(!vm.showIntroOverlay)
+        .animation(.easeInOut(duration: 0.3), value: vm.controlsVisible)
+    }
+
+    private func sideChrome(height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                secondaryChrome
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            pinnedChrome
+            chromeMarker
+        }
+        .frame(maxWidth: .infinity, maxHeight: height, alignment: .top)
+        .background(
+            SPColor.bg.opacity(0.92)
+                .background(.ultraThinMaterial)
+        )
+        .overlay(alignment: .leading) {
+            Rectangle()
+                .fill(SPColor.border1)
+                .frame(width: 1)
+        }
+        .allowsHitTesting(!vm.showIntroOverlay)
+        .animation(.easeInOut(duration: 0.3), value: vm.controlsVisible)
+    }
+
+    /// Tracking bar and the control panel. Measured so the portrait timer
+    /// leaves exactly this much room, and scrolled when that would swallow it.
+    private var secondaryChrome: some View {
+        VStack(spacing: 0) {
+            if sessionInProgress {
+                sessionTrackingInfoBar
+            }
+            controlPanel
+                .opacity(secondaryChromeDimmed ? 0.32 : 1)
+                .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
+        }
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: SecondaryChromeHeightKey.self, value: proxy.size.height)
+            }
+        )
+        .onPreferenceChange(SecondaryChromeHeightKey.self) { newValue in
+            guard newValue > 1, abs(newValue - secondaryChromeHeight) > 0.5 else { return }
+            secondaryChromeHeight = newValue
+        }
+    }
+
+    @ViewBuilder
+    private var pinnedChrome: some View {
+        // A VStack, not a Group: with nothing to show (the cluster hidden by
+        // preference, or no sit in progress) a Group resolves to no views, the
+        // measuring background below never attaches, and `pinnedChromeHeight`
+        // keeps its estimate or its last value. An empty VStack measures 0.
+        VStack(spacing: 0) {
+            if sessionInProgress {
+                // #526: show hold cluster only when unlocked and not hidden by the user.
+                if appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster {
+                    thumbReachHoldControls
+                } else if !appVM.trackingControlPrefsManager.trackingControlsUnlocked {
+                    trackingUnlockExplainer
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: PinnedChromeHeightKey.self, value: proxy.size.height)
+            }
+        )
+        .onPreferenceChange(PinnedChromeHeightKey.self) { newValue in
+            guard newValue >= 0, abs(newValue - pinnedChromeHeight) > 0.5 else { return }
+            pinnedChromeHeight = newValue
+        }
+    }
+
+    private var chromeMarker: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("session.secondaryChromeMarker")
+            .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
     }
 
     // MARK: - Minimal View (#669)
@@ -636,6 +835,19 @@ struct SessionView: View {
             .accessibilityHidden(!minimalHintVisible)
     }
 
+    /// Comma-separated names of the optional components currently shown (#1215), or
+    /// "none". Accessibility value of `session.screenComponentsMarker`.
+    private var screenComponentsSummary: String {
+        let visibility = screenVisibility
+        let shown = [
+            visibility.showBlockGrid ? "blockGrid" : nil,
+            visibility.showProgressBar ? "progressBar" : nil,
+            visibility.showMindStateBar ? "mindStateBar" : nil,
+            visibility.showStatusLabel ? "statusLabel" : nil
+        ].compactMap { $0 }
+        return shown.isEmpty ? "none" : shown.joined(separator: ",")
+    }
+
     private var secondaryChromeDimmed: Bool {
         vm.isActive && !vm.controlsVisible
     }
@@ -709,69 +921,11 @@ struct SessionView: View {
                 .accessibilityValue(attentionManager.currentAttentionState)
             }
 
-            if !vm.showPostDistractionCapture, !vm.showGuidedExercise, vm.isActive || vm.isPaused {
-                HStack(spacing: SPSpacing.s1) {
-                    if vm.isActive {
-                        Button {
-                            vm.openGuidedExercise()
-                        } label: {
-                            Text("Guided exercise")
-                                .font(SPFont.mono(12, weight: .medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .spCapsuleButtonStyle(.green, size: .fullWidth, minHeight: 44)
-                        }
-                        .accessibilityIdentifier("session.guidedExerciseButton")
-                    }
-
-                    Button {
-                        vm.openThoughtCapture()
-                    } label: {
-                        Text("Capture intrusive thought")
-                            .font(SPFont.mono(12, weight: .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .spCapsuleButtonStyle(.amber, size: .fullWidth, minHeight: 44)
-                    }
-                    .accessibilityIdentifier("session.captureButton")
-
-                    Button {
-                        showCaptureHelper = true
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Color(SPColor.fg4))
-                            .frame(width: Self.minTapTarget, height: Self.minTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Capture intrusive thought help")
-                    .accessibilityIdentifier("session.captureHelperButton")
-                    .popover(isPresented: $showCaptureHelper, arrowEdge: .bottom) {
-                        Text("Tap to save a note about what you were thinking. Hold buttons only log awareness segments — they do not save notes.")
-                            .font(SPFont.serif(14, weight: .light))
-                            .foregroundStyle(Color(SPColor.fg2))
-                            .padding(SPSpacing.s3)
-                            .frame(maxWidth: 280)
-                            .presentationCompactAdaptation(.popover)
-                    }
-
-                    // #669: collapse to the countdown alone. Kept as an icon so it
-                    // stays an affordance rather than becoming more chrome.
-                    Button {
-                        setMinimalView(true)
-                    } label: {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Color(SPColor.fg3))
-                            .frame(width: Self.minTapTarget, height: Self.minTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Show only the timer")
-                    .accessibilityIdentifier("session.minimalViewToggle")
-                }
-                .opacity(vm.isActive && !vm.controlsVisible ? 0.48 : 0.88)
-                .animation(.easeInOut(duration: 0.3), value: vm.controlsVisible)
-                .padding(.horizontal, SPSpacing.s3)
+            if captureLivesInInfoBar {
+                captureCluster
+                    .opacity(vm.isActive && !vm.controlsVisible ? 0.48 : 0.88)
+                    .animation(.easeInOut(duration: 0.3), value: vm.controlsVisible)
+                    .padding(.horizontal, CGFloat(SessionControlLayout.infoBarPadding))
             }
         }
         .padding(.top, SPSpacing.s2)
@@ -788,8 +942,9 @@ struct SessionView: View {
             Text("\(vm.mindState == "thinking" ? "Release" : "Hold") — light distraction")
                 .font(SPFont.serifItalic(15))
                 .foregroundStyle(Color(SPColor.fg))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
                 .spCapsuleButtonStyle(
                     vm.mindState == "thinking" ? .amber : .green,
                     size: .fullWidth,
@@ -815,8 +970,9 @@ struct SessionView: View {
             Text("\(vm.mindState == "hyperfocus" ? "Release" : "Hold") — hyperfocus")
                 .font(SPFont.serifItalic(15))
                 .foregroundStyle(Color(SPColor.fg))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, SPSpacing.s3)
                 .frame(maxWidth: .infinity, minHeight: Self.thumbReachHoldMinHeight)
                 .background(
@@ -881,98 +1037,9 @@ struct SessionView: View {
 
     private var controlPanel: some View {
         VStack(spacing: SPSpacing.s3) {
-            // Action buttons
-            HStack(spacing: SPSpacing.s3) {
-                // Pause / Resume
-                Button {
-                    if vm.isPaused {
-                        vm.resume()
-                    } else {
-                        vm.pause()
-                    }
-                } label: {
-                    Text(vm.isPaused ? "Resume" : "Pause")
-                        .font(SPFont.mono(12, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .spCapsuleButtonStyle(.neutral, size: .compact)
-                }
-                .accessibilityIdentifier("session.pauseResumeButton")
-                // #848: an ended sit stays on screen while it saves; neither Pause nor Resume applies.
-                .disabled(vm.isComplete || vm.isAbandoned)
-
-                // End Early — sets isComplete, onChange handles save + navigation
-                Button {
-                    _ = vm.endEarly()
-                } label: {
-                    Text("End Early")
-                        .font(SPFont.mono(12, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .spCapsuleButtonStyle(.neutral, size: .compact)
-                }
-                .accessibilityIdentifier("session.endEarlyButton")
-                // #987: once the sit has ended, End Early and Abandon stay off while it saves, as on web.
-                .disabled(!vm.canEndSession)
-
-                if !(sessionInProgress && !vm.showPostDistractionCapture && !vm.showGuidedExercise && (vm.isActive || vm.isPaused)) {
-                    Button {
-                        vm.openThoughtCapture()
-                    } label: {
-                        Text("Capture intrusive thought")
-                            .font(SPFont.mono(12, weight: .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .spCapsuleButtonStyle(.amber, size: .compact)
-                    }
-                    .accessibilityIdentifier("session.captureButton")
-                    .disabled(!vm.isActive)
-                    .opacity(vm.isActive ? 1 : 0.45)
-                }
-
-                Button {
-                    vm.extendBonus(seconds: 60)
-                } label: {
-                    Text("+1 min")
-                        .font(SPFont.mono(12, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .spCapsuleButtonStyle(.neutral, size: .compact)
-                        .foregroundStyle(Color(SPColor.fg2))
-                }
-                .disabled(vm.showPostDistractionCapture || vm.showGuidedExercise || vm.isComplete || vm.isAbandoned || !vm.isActive)
-                .opacity(vm.showPostDistractionCapture || vm.showGuidedExercise || vm.isComplete || vm.isAbandoned || !vm.isActive ? 0.45 : 1)
-                .accessibilityIdentifier("session.extendOneMinuteButton")
-
-                Button {
-                    vm.extendBonus(seconds: 300)
-                } label: {
-                    Text("+5 min")
-                        .font(SPFont.mono(12, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .spCapsuleButtonStyle(.neutral, size: .compact)
-                        .foregroundStyle(Color(SPColor.fg2))
-                }
-                .disabled(vm.showPostDistractionCapture || vm.showGuidedExercise || vm.isComplete || vm.isAbandoned || !vm.isActive)
-                .opacity(vm.showPostDistractionCapture || vm.showGuidedExercise || vm.isComplete || vm.isAbandoned || !vm.isActive ? 0.45 : 1)
-                .accessibilityIdentifier("session.extendFiveMinuteButton")
-
-                // Abandon
-                Button {
-                    // #987: an Abandon after the sit ended leaves the completion screen to open in place.
-                    guard vm.abandon() else { return }
-                    Task { await appVM.returnHome() }
-                } label: {
-                    Text("Abandon")
-                        .font(SPFont.mono(12, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .spCapsuleButtonStyle(.danger, size: .compact)
-                }
-                .accessibilityIdentifier("session.abandonButton")
-                .disabled(!vm.canEndSession)
-            }
+            // #1203: one row when every label fits, otherwise a 2×2 grid.
+            // Abandon stays on its own row either way.
+            sessionActions
 
             // One cue at a time. Chime and the end bell stay their own switches.
             ViewThatFits(in: .horizontal) {
@@ -993,7 +1060,7 @@ struct SessionView: View {
                 hapticIntervalPicker
             }
         }
-        .padding(.horizontal, SPSpacing.s4)
+        .padding(.horizontal, CGFloat(SessionControlLayout.panelPadding))
         .padding(.top, SPSpacing.s3)
         .padding(.bottom, SPSpacing.s2)
         .background(
@@ -1068,11 +1135,11 @@ struct SessionView: View {
         return Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: appearance.systemImageName)
-                    .font(.system(size: 12))
+                    .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(12)))
                 Text(label)
                     .font(SPFont.mono(11))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(isOn ? Color(SPColor.fg2) : Color(SPColor.fg4))
             .padding(.horizontal, SPSpacing.s2)
@@ -1099,5 +1166,233 @@ struct SessionView: View {
                 ? SoundToggleAppearance.accessibilityValue(isOn: isOn)
                 : "not used in haptic mode"
         ))
+    }
+
+    // MARK: - Session controls (#1203)
+
+    /// The capture pill lives in the tracking bar during a sit, and in the
+    /// control panel otherwise. Never both — the identifier must stay unique.
+    private var captureLivesInInfoBar: Bool {
+        sessionInProgress
+            && !vm.showPostDistractionCapture
+            && !vm.showGuidedExercise
+            && (vm.isActive || vm.isPaused)
+    }
+
+    /// One line when the labels fit at their ideal width. Otherwise the guided
+    /// pill wraps above the capture pill, which keeps the two icon buttons.
+    private var captureCluster: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: CGFloat(SessionControlLayout.infoBarGap)) {
+                if vm.isActive {
+                    guidedExerciseButton(fillsWidth: false)
+                }
+                captureThoughtButton(fillsWidth: false)
+                captureHelperButton
+                minimalViewButton
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(spacing: CGFloat(SessionControlLayout.infoBarGap)) {
+                if vm.isActive {
+                    guidedExerciseButton(fillsWidth: true)
+                }
+                HStack(spacing: CGFloat(SessionControlLayout.infoBarGap)) {
+                    captureThoughtButton(fillsWidth: true)
+                    captureHelperButton
+                    minimalViewButton
+                }
+            }
+        }
+    }
+
+    private var sessionActions: some View {
+        VStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                    pauseResumeButton(fillsWidth: false)
+                    endEarlyButton(fillsWidth: false)
+                    extendButton(seconds: 60, title: SessionControlLayout.extendOneLabel, fillsWidth: false)
+                    extendButton(seconds: 300, title: SessionControlLayout.extendFiveLabel, fillsWidth: false)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+
+                VStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                    HStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                        pauseResumeButton(fillsWidth: true)
+                        endEarlyButton(fillsWidth: true)
+                    }
+                    HStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                        extendButton(seconds: 60, title: SessionControlLayout.extendOneLabel, fillsWidth: true)
+                        extendButton(seconds: 300, title: SessionControlLayout.extendFiveLabel, fillsWidth: true)
+                    }
+                }
+            }
+
+            if !captureLivesInInfoBar {
+                captureThoughtButton(fillsWidth: true)
+                    .disabled(!vm.isActive)
+                    .opacity(vm.isActive ? 1 : 0.45)
+            }
+
+            abandonButton
+                .padding(.top, CGFloat(SessionControlLayout.infoBarGap))
+        }
+    }
+
+    private func pauseResumeButton(fillsWidth: Bool) -> some View {
+        Button {
+            if vm.isPaused {
+                vm.resume()
+            } else {
+                vm.pause()
+            }
+        } label: {
+            controlLabel(
+                vm.isPaused ? SessionControlLayout.resumeLabel : SessionControlLayout.pauseLabel,
+                color: .neutral,
+                fillsWidth: fillsWidth
+            )
+        }
+        .accessibilityIdentifier("session.pauseResumeButton")
+        // #848: an ended sit stays on screen while it saves; neither Pause nor Resume applies.
+        .disabled(vm.isComplete || vm.isAbandoned)
+    }
+
+    private func endEarlyButton(fillsWidth: Bool) -> some View {
+        Button {
+            _ = vm.endEarly()
+        } label: {
+            controlLabel(SessionControlLayout.endEarlyLabel, color: .neutral, fillsWidth: fillsWidth)
+        }
+        .accessibilityIdentifier("session.endEarlyButton")
+        // #987: once the sit has ended, End Early and Abandon stay off while it saves, as on web.
+        .disabled(!vm.canEndSession)
+    }
+
+    private func extendButton(seconds: Int, title: String, fillsWidth: Bool) -> some View {
+        Button {
+            vm.extendBonus(seconds: seconds)
+        } label: {
+            controlLabel(title, color: .neutral, fillsWidth: fillsWidth)
+                .foregroundStyle(Color(SPColor.fg2))
+        }
+        .disabled(vm.showPostDistractionCapture || vm.showGuidedExercise || vm.isComplete || vm.isAbandoned || !vm.isActive)
+        .opacity(vm.showPostDistractionCapture || vm.showGuidedExercise || vm.isComplete || vm.isAbandoned || !vm.isActive ? 0.45 : 1)
+        .accessibilityIdentifier(seconds == 60 ? "session.extendOneMinuteButton" : "session.extendFiveMinuteButton")
+    }
+
+    private var abandonButton: some View {
+        Button {
+            // #987: an Abandon after the sit ended leaves the completion screen to open in place.
+            guard vm.abandon() else { return }
+            Task { await appVM.returnHome() }
+        } label: {
+            controlLabel(SessionControlLayout.abandonLabel, color: .danger, fillsWidth: true)
+        }
+        .accessibilityIdentifier("session.abandonButton")
+        .disabled(!vm.canEndSession)
+    }
+
+    private func guidedExerciseButton(fillsWidth: Bool) -> some View {
+        Button {
+            vm.openGuidedExercise()
+        } label: {
+            controlLabel(SessionControlLayout.guidedLabel, color: .green, fillsWidth: fillsWidth)
+        }
+        .accessibilityIdentifier("session.guidedExerciseButton")
+    }
+
+    private func captureThoughtButton(fillsWidth: Bool) -> some View {
+        Button {
+            vm.openThoughtCapture()
+        } label: {
+            controlLabel(SessionControlLayout.captureLabel, color: .amber, fillsWidth: fillsWidth)
+        }
+        .accessibilityIdentifier("session.captureButton")
+    }
+
+    private var captureHelperButton: some View {
+        Button {
+            showCaptureHelper = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(16), weight: .medium))
+                .foregroundStyle(Color(SPColor.fg4))
+                .frame(
+                    minWidth: CGFloat(SessionControlLayout.minimumTapTarget),
+                    minHeight: CGFloat(SessionControlLayout.minimumTapTarget)
+                )
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Capture intrusive thought help")
+        .accessibilityIdentifier("session.captureHelperButton")
+        .popover(isPresented: $showCaptureHelper, arrowEdge: .bottom) {
+            Text("Tap to save a note about what you were thinking. Hold buttons only log awareness segments — they do not save notes.")
+                .font(SPFont.serif(14, weight: .light))
+                .foregroundStyle(Color(SPColor.fg2))
+                .padding(SPSpacing.s3)
+                .frame(maxWidth: 280)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    /// #669: collapse to the countdown alone. Kept as an icon so it stays an
+    /// affordance rather than becoming more chrome.
+    private var minimalViewButton: some View {
+        Button {
+            setMinimalView(true)
+        } label: {
+            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(16), weight: .medium))
+                .foregroundStyle(Color(SPColor.fg3))
+                .frame(
+                    minWidth: CGFloat(SessionControlLayout.minimumTapTarget),
+                    minHeight: CGFloat(SessionControlLayout.minimumTapTarget)
+                )
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Show only the timer")
+        .accessibilityIdentifier("session.minimalViewToggle")
+    }
+
+    private func controlLabel(
+        _ title: String,
+        color: SPCapsuleButtonColor,
+        fillsWidth: Bool
+    ) -> some View {
+        Text(title)
+            .font(SPFont.mono(12, weight: .medium))
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .spCapsuleButtonStyle(
+                color,
+                size: fillsWidth ? .fullWidth : .compact,
+                minHeight: CGFloat(SessionControlLayout.minimumTapTarget),
+                horizontalPadding: CGFloat(SessionControlLayout.labelPadding)
+            )
+    }
+}
+
+private struct SecondaryChromeHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct PinnedChromeHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct ThoughtCaptureCardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

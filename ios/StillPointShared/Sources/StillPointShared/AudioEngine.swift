@@ -1,8 +1,12 @@
 import Foundation
 
-#if os(macOS)
+#if !os(iOS)
 
-/// macOS / host builds: no AVFoundation playback; keeps the package testable with `swift test`.
+/// Hosts without the iOS playback engine: macOS (`swift test`), Linux, and watchOS.
+///
+/// The implementation below imports UIKit for `UIApplication` background and
+/// foreground notifications. watchOS has no UIKit, so the watch app cannot link
+/// that engine. Playback methods here are no-ops; `SoundPrefs` below is shared.
 public final class AudioEngine: @unchecked Sendable {
     public static let shared = AudioEngine()
 
@@ -287,7 +291,7 @@ public final class AudioEngine: @unchecked Sendable {
 
     private func _playChime(requestedAt: UInt64) {
         // Single strike, never repeated (#711). The waveform lives in
-        // `ChimeSynth`, outside this file's `#if os(macOS)` split, so it
+        // `ChimeSynth`, outside this file's `#if !os(iOS)` split, so it
         // compiles — and is tested — on every platform.
         playSynthesized(duration: ChimeSynth.duration, requestedAt: requestedAt) { phase, sampleRate in
             ChimeSynth.sample(at: phase / sampleRate)

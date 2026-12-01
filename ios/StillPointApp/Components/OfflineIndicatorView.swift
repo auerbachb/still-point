@@ -37,7 +37,7 @@ struct OfflineIndicatorView: View {
     var body: some View {
         HStack(spacing: SPSpacing.s1) {
             Image(systemName: offline ? "wifi.slash" : "exclamationmark.triangle")
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(10), weight: .medium))
             Text(copy.label)
                 .font(SPFont.mono(10, weight: .medium))
                 .tracking(2)

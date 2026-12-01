@@ -95,7 +95,7 @@
 :root[data-theme="light"] {
   --fg:   rgba(38, 34, 30, 0.92);
   --fg-2: rgba(38, 34, 30, 0.76);
-  --fg-3: rgba(38, 34, 30, 0.66);
+  --fg-3: rgba(38, 34, 30, 0.72);
   --fg-4: rgba(38, 34, 30, 0.7);
   --border-1: rgba(38, 34, 30, 0.1);
   --border-2: rgba(38, 34, 30, 0.2);
@@ -104,9 +104,11 @@
   --surface-3: rgba(38, 34, 30, 0.1);
   --border-3: rgba(38, 34, 30, 0.4);
   --accent-green: #15803d;
-  --accent-green-end: #166534;
-  --accent-green-strong: rgba(21, 128, 61, 0.85);
-  --accent-green-text: rgb(21, 128, 61);
+  /* #1207: #166534 at the block fill's 0.85 opacity was 4.05:1 under black overlay text. */
+  --accent-green-end: #0f7637;
+  /* #1195: the 0.85 green was 3.63:1 on cream (PublicBoard streak and average). */
+  --accent-green-strong: rgb(22, 101, 52);
+  --accent-green-text: rgb(22, 101, 52);
   --accent-green-dim: rgb(20, 83, 45);
   --accent-green-bg: rgba(21, 128, 61, 0.3);
   --accent-green-glow: rgba(21, 128, 61, 0.3);
@@ -117,7 +119,8 @@
   --accent-green-bg-faint: rgba(21, 128, 61, 0.07);
   --accent-amber: #d97706;
   --accent-amber-end: #b45309;
-  --accent-amber-text: rgb(180, 83, 9);
+  /* #1207: rgb(180, 83, 9) was 4.33:1 on the faint amber offline strip. Matches iOS light amber text. */
+  --accent-amber-text: rgb(140, 86, 0);
   --accent-amber-dim: rgba(180, 83, 9, 0.75);
   --accent-amber-border: rgba(180, 83, 9, 0.45);
   --accent-amber-hint: rgba(180, 83, 9, 0.35);
@@ -129,7 +132,8 @@
   --accent-danger-muted: rgba(185, 28, 28, 0.85);
   --accent-danger-border: rgba(185, 28, 28, 0.35);
   --accent-danger-border-subtle: rgba(185, 28, 28, 0.25);
-  --overlay-text: rgba(255, 255, 255, 0.96);
+  /* #1207: near-white was 3.76:1 on the light green block fill. Opaque black matches iOS. */
+  --overlay-text: rgb(0, 0, 0);
   /* Field fills (#1195): the dark-palette scrim would render grey inputs on cream. */
   --overlay-bg: rgba(38, 34, 30, 0.06);
   --accent-green-rgb: 21, 128, 61;
@@ -139,6 +143,8 @@
   --accent-amber-active-text: rgb(120, 53, 15);
   --accent-green-active-text: rgb(20, 83, 45);
   --accent-amber-note: rgb(146, 64, 14);
+  /* #1207: label on a partly filled amber block. --fg-4 at 0.7 was 3.75:1 on that fill. */
+  --block-label-current: rgb(38, 34, 30);
   --bg-rgb: 250, 247, 242;
   color-scheme: light;
 }
@@ -147,7 +153,7 @@
   :root:not([data-theme="dark"]) {
     --fg:   rgba(38, 34, 30, 0.92);
     --fg-2: rgba(38, 34, 30, 0.76);
-    --fg-3: rgba(38, 34, 30, 0.66);
+    --fg-3: rgba(38, 34, 30, 0.72);
     --fg-4: rgba(38, 34, 30, 0.7);
     --border-1: rgba(38, 34, 30, 0.1);
     --border-2: rgba(38, 34, 30, 0.2);
@@ -156,9 +162,11 @@
     --surface-3: rgba(38, 34, 30, 0.1);
     --border-3: rgba(38, 34, 30, 0.4);
     --accent-green: #15803d;
-    --accent-green-end: #166534;
-    --accent-green-strong: rgba(21, 128, 61, 0.85);
-    --accent-green-text: rgb(21, 128, 61);
+    /* #1207: #166534 at the block fill's 0.85 opacity was 4.05:1 under black overlay text. */
+    --accent-green-end: #0f7637;
+    /* #1195: the 0.85 green was 3.63:1 on cream (PublicBoard streak and average). */
+    --accent-green-strong: rgb(22, 101, 52);
+    --accent-green-text: rgb(22, 101, 52);
     --accent-green-dim: rgb(20, 83, 45);
     --accent-green-bg: rgba(21, 128, 61, 0.3);
     --accent-green-glow: rgba(21, 128, 61, 0.3);
@@ -169,7 +177,8 @@
     --accent-green-bg-faint: rgba(21, 128, 61, 0.07);
     --accent-amber: #d97706;
     --accent-amber-end: #b45309;
-    --accent-amber-text: rgb(180, 83, 9);
+    /* #1207: rgb(180, 83, 9) was 4.33:1 on the faint amber offline strip. Matches iOS light amber text. */
+    --accent-amber-text: rgb(140, 86, 0);
     --accent-amber-dim: rgba(180, 83, 9, 0.75);
     --accent-amber-border: rgba(180, 83, 9, 0.45);
     --accent-amber-hint: rgba(180, 83, 9, 0.35);
@@ -181,7 +190,8 @@
     --accent-danger-muted: rgba(185, 28, 28, 0.85);
     --accent-danger-border: rgba(185, 28, 28, 0.35);
     --accent-danger-border-subtle: rgba(185, 28, 28, 0.25);
-    --overlay-text: rgba(255, 255, 255, 0.96);
+    /* #1207: near-white was 3.76:1 on the light green block fill. Opaque black matches iOS. */
+    --overlay-text: rgb(0, 0, 0);
     --overlay-bg: rgba(38, 34, 30, 0.06);
     --accent-green-rgb: 21, 128, 61;
     --accent-blue-rgb: 29, 78, 216;
@@ -190,6 +200,8 @@
     --accent-amber-active-text: rgb(120, 53, 15);
     --accent-green-active-text: rgb(20, 83, 45);
     --accent-amber-note: rgb(146, 64, 14);
+    /* #1207: label on a partly filled amber block. --fg-4 at 0.7 was 3.75:1 on that fill. */
+    --block-label-current: rgb(38, 34, 30);
     --bg-rgb: 250, 247, 242;
     color-scheme: light;
   }

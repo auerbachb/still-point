@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import {
   SOUND_TOGGLE_MIN_TAP_TARGET_PX,
   soundToggleAccessibilityLabel,
@@ -14,6 +15,28 @@ import { CueModeControl, HapticIntervalControl } from "../CueModeControl";
 import { mono } from "./sessionViewStyles";
 
 type AudioUnlock = ReturnType<typeof useAudioUnlock>;
+
+/**
+ * The roomy cue + chime + end row is ~320px wide. A phone at 320px keeps 16px
+ * of page padding on each side, so only 288px remains and the end pill wraps
+ * (#1211). At 360px and below, tighten padding and gap so the whole row fits
+ * while every control stays at least 44px.
+ */
+const NARROW_SOUND_ROW_QUERY = "(max-width: 360px)";
+
+function subscribeNarrowSoundRow(onChange: () => void) {
+  const query = window.matchMedia(NARROW_SOUND_ROW_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useNarrowSoundRow(): boolean {
+  return useSyncExternalStore(
+    subscribeNarrowSoundRow,
+    () => window.matchMedia(NARROW_SOUND_ROW_QUERY).matches,
+    () => false,
+  );
+}
 
 /**
  * #668: the speaker glyph inside a sound toggle. Inline SVG rather than a text
@@ -98,6 +121,8 @@ export function SessionSoundControls({
   setHapticInterval,
   onSoundPrefToggle,
 }: SessionSoundControlsProps) {
+  const narrow = useNarrowSoundRow();
+  const gap = narrow ? "4px" : "6px";
   return (
     <div
       style={{
@@ -105,14 +130,19 @@ export function SessionSoundControls({
         justifyContent: "center",
         flexWrap: "wrap",
         alignItems: "center",
-        gap: "6px",
+        gap,
         marginTop: isMobile ? "8px" : "24px",
         ...mono,
         fontSize: "10px",
         letterSpacing: "0.06em",
       }}
     >
-      <CueModeControl prefs={soundPrefs} onChange={setCueMode} testId="session.cueMode" />
+      <CueModeControl
+        prefs={soundPrefs}
+        onChange={setCueMode}
+        testId="session.cueMode"
+        compact={narrow}
+      />
       {soundPrefs.haptics && (
         <HapticIntervalControl
           value={soundPrefs.hapticInterval}
@@ -120,66 +150,78 @@ export function SessionSoundControls({
           testId="session.hapticInterval"
         />
       )}
-      {(
-        [
-          ["chime", "chime", "audio"],
-          ["completion", "end", "audio"],
-        ] as const
-      ).map(([key, label, cue]) => {
-        // #1176 (owner decision): haptic mode rings no minute bell, so the bell
-        // pill reads as not applicable there. The stored switch is untouched.
-        const applies = key !== "chime" || minuteChimeApplies(soundPrefs);
-        const isOn = applies && soundPrefs[key];
-        const appearance = soundToggleAppearance(isOn, cue);
-        return (
-          <button
-            type="button"
-            key={key}
-            // Native button + aria-pressed: assistive tech announces
-            // "tick sound, toggle button, pressed" and re-announces on change,
-            // so the state never depends on seeing the fill.
-            aria-pressed={isOn}
-            aria-label={soundToggleAccessibilityLabel(label, cue)}
-            // Becomes the accessible *description*, not the name. Deliberately
-            // restates the state in words: it is the hover tooltip for mouse
-            // users, and a plain-language fallback on the older
-            // browser/screen-reader pairs that handle `aria-pressed` poorly.
-            title={
-              applies
-                ? `${soundToggleAccessibilityLabel(label, cue)} — ${soundToggleStateText(isOn)}`
-                : `${soundToggleAccessibilityLabel(label, cue)} — not used in haptic mode`
-            }
-            disabled={!applies}
-            data-testid={soundToggleTestId(label)}
-            data-sound-toggle={label}
-            data-state={applies ? soundToggleStateText(isOn) : "n/a"}
-            onClick={() => onSoundPrefToggle(key)}
-            style={{
-              opacity: applies ? 1 : 0.45,
-              background: appearance.isFilled ? "var(--surface-3)" : "transparent",
-              border: `1px solid ${
-                appearance.hasProminentBorder ? "var(--border-2)" : "var(--border-1)"
-              }`,
-              cursor: applies ? "pointer" : "not-allowed",
-              color: isOn ? "var(--fg-2)" : "var(--fg-4)",
-              transition: "background 0.2s, border-color 0.2s, color 0.2s",
-              // Padding plus this min-height makes the *visible* pill the tap
-              // target, rather than a small glyph inside an invisible one.
-              padding: "0 10px",
-              minHeight: `${SOUND_TOGGLE_MIN_TAP_TARGET_PX}px`,
-              borderRadius: `${SOUND_TOGGLE_MIN_TAP_TARGET_PX / 2}px`,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "5px",
-              whiteSpace: "nowrap",
-            }}
-          >
-            <SoundToggleIcon muted={appearance.isIconMuted} cue={cue} />
-            {label}
-          </button>
-        );
-      })}
+      {/* One flex item, so a wrap (the haptic interval row) cannot split
+          chime from end. */}
+      <div
+        style={{
+          display: "inline-flex",
+          flexWrap: "nowrap",
+          alignItems: "center",
+          gap,
+          flexShrink: 0,
+        }}
+      >
+        {(
+          [
+            ["chime", "chime", "audio"],
+            ["completion", "end", "audio"],
+          ] as const
+        ).map(([key, label, cue]) => {
+          // #1176 (owner decision): haptic mode rings no minute bell, so the bell
+          // pill reads as not applicable there. The stored switch is untouched.
+          const applies = key !== "chime" || minuteChimeApplies(soundPrefs);
+          const isOn = applies && soundPrefs[key];
+          const appearance = soundToggleAppearance(isOn, cue);
+          return (
+            <button
+              type="button"
+              key={key}
+              // Native button + aria-pressed: assistive tech announces
+              // "tick sound, toggle button, pressed" and re-announces on change,
+              // so the state never depends on seeing the fill.
+              aria-pressed={isOn}
+              aria-label={soundToggleAccessibilityLabel(label, cue)}
+              // Becomes the accessible *description*, not the name. Deliberately
+              // restates the state in words: it is the hover tooltip for mouse
+              // users, and a plain-language fallback on the older
+              // browser/screen-reader pairs that handle `aria-pressed` poorly.
+              title={
+                applies
+                  ? `${soundToggleAccessibilityLabel(label, cue)} — ${soundToggleStateText(isOn)}`
+                  : `${soundToggleAccessibilityLabel(label, cue)} — not used in haptic mode`
+              }
+              disabled={!applies}
+              data-testid={soundToggleTestId(label)}
+              data-sound-toggle={label}
+              data-state={applies ? soundToggleStateText(isOn) : "n/a"}
+              onClick={() => onSoundPrefToggle(key)}
+              style={{
+                opacity: applies ? 1 : 0.45,
+                background: appearance.isFilled ? "var(--surface-3)" : "transparent",
+                border: `1px solid ${
+                  appearance.hasProminentBorder ? "var(--border-2)" : "var(--border-1)"
+                }`,
+                cursor: applies ? "pointer" : "not-allowed",
+                color: isOn ? "var(--fg-2)" : "var(--fg-4)",
+                transition: "background 0.2s, border-color 0.2s, color 0.2s",
+                // Padding plus this min-height makes the *visible* pill the tap
+                // target, rather than a small glyph inside an invisible one.
+                padding: narrow ? "0 6px" : "0 10px",
+                minHeight: `${SOUND_TOGGLE_MIN_TAP_TARGET_PX}px`,
+                borderRadius: `${SOUND_TOGGLE_MIN_TAP_TARGET_PX / 2}px`,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "5px",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <SoundToggleIcon muted={appearance.isIconMuted} cue={cue} />
+              {label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

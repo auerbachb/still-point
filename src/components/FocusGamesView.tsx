@@ -36,8 +36,9 @@ type FocusGamesViewProps = {
   /** Called once when the game ends: the countdown ran out, or End was pressed.
    *  `null` when there is nothing to save (Back from the start screen, or End before
    *  a whole second of countdown). The result is a focus session result, saved as a
-   *  focus session under the game's category. */
-  onEnd: (result: FocusSessionResult | null) => void;
+   *  focus session under the game's category. `gameScore` is the hit count when a
+   *  game was in progress, including zero; it is null when nothing was played. */
+  onEnd: (result: FocusSessionResult | null, gameScore?: number | null) => void;
   /** Reports whether a game is running (not on the start screen, not after it ended).
    *  The page holds a pending buddy invite only while this is true. */
   onPlayingChange?: (playing: boolean) => void;
@@ -110,7 +111,7 @@ export function FocusGamesView({ onEnd, onPlayingChange }: FocusGamesViewProps) 
     // Leaving `playing` releases the wake lock and notification suppression now, not
     // when the parent unmounts this view after the save.
     setPhase("ended");
-    onEndRef.current(game ? focusGameResult(game, nowMs, reason) : null);
+    onEndRef.current(game ? focusGameResult(game, nowMs, reason) : null, game ? game.hits : null);
   }, []);
 
   // Advance the game on a fixed cadence: resets missed squares, lights new ones,

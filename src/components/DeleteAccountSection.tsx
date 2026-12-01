@@ -111,7 +111,7 @@ export function DeleteAccountSection({ onDeleted }: DeleteAccountSectionProps) {
             onClick={handleDeleteAccount}
             disabled={deleting}
             style={{
-              background: "var(--accent-danger-bg)",
+              background: "none",
               border: "1px solid var(--accent-danger-border-subtle)",
               color: "var(--accent-danger)",
               fontFamily: "var(--font-mono)",

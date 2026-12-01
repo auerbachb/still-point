@@ -494,6 +494,9 @@ export const sessions = pgTable("sessions", {
   /** #837: what a focus session was for (`FOCUS_CATEGORIES`), a label only.
    *  Null for other types and for focus sessions saved before categories existed. */
   focusCategory: varchar("focus_category", { length: 32 }),
+  /** #1192: hit count for a focus game. Null for every other session, and for
+   *  a game saved before this column existed. Zero is a real score. */
+  gameScore: integer("game_score"),
   mindStateLog: jsonb("mind_state_log").$type<Array<{ time: number; state: string }>>(),
   /** #113: ARKit gaze attention transitions ({ time, state: "attentive" | "away" }). */
   attentionLog: jsonb("attention_log").$type<Array<{ time: number; state: string }>>(),

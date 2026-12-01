@@ -59,7 +59,7 @@ struct CompletionPhotoSection: View {
                 } label: {
                     HStack(spacing: SPSpacing.s2) {
                         Image(systemName: "camera")
-                            .font(.system(size: 15))
+                            .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(15)))
                         Text("Add photo of your environment")
                             .font(SPFont.serifItalic(15, weight: .light))
                     }

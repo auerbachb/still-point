@@ -65,6 +65,9 @@ export type Session = {
   /** #837: what a focus session was for. Null for other types and for focus
    *  sessions saved before categories; omitted by a server that predates them. */
   focusCategory?: SavedFocusCategory | null;
+  /** #1192: hit count for a focus game. Null for every other session and for a
+   *  game saved before the column existed. Omitted by a server that predates it. */
+  gameScore?: number | null;
   /** #240: which daily track this sit advanced ("primary" | "second"). */
   track?: "primary" | "second";
   /** #769: today's two sits done as one. Stored on the primary track, it counts

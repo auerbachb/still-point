@@ -682,7 +682,7 @@ export function SessionView({
           >
             <span style={{ color: "var(--accent-green-dim)" }}>{calcClearPercent()}% awareness</span>
             <span style={{ margin: "0 6px", color: "var(--fg-4)" }}>·</span>
-            <span style={{ color: "var(--accent-amber-border)" }}>{distractionPercent}% distraction</span>
+            <span style={{ color: "var(--accent-amber-text)" }}>{distractionPercent}% distraction</span>
           </div>
 
           {!showPostDistractionCapture && (
