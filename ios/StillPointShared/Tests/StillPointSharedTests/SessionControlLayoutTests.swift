@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+import StillPointShared
+
+/// #1203 — session controls were one shrinking row, so on an iPhone the pills
+/// read Pau…, End E…, +1…, +5 m…, Aban…, and the capture pill read "Capture
+/// intrusive thou…". #1224 — rotating the phone left that same bottom stack
+/// in a short window. These tests pin the widths `SessionView` lays out from.
+struct SessionControlLayoutTests {
+
+    /// iPhone 17e is 390pt. 375 is the older SE / mini width, still the
+    /// narrowest phone this layout is checked against. 402 is iPhone 17 Pro.
+    private let narrowPhones = [375.0, 390, 393, 402]
+
+    @Test func testLabelsStayTheFullWords() {
+        #expect(SessionControlLayout.pauseLabel == "Pause")
+        #expect(SessionControlLayout.resumeLabel == "Resume")
+        #expect(SessionControlLayout.endEarlyLabel == "End Early")
+        #expect(SessionControlLayout.extendOneLabel == "+1 min")
+        #expect(SessionControlLayout.extendFiveLabel == "+5 min")
+        #expect(SessionControlLayout.abandonLabel == "Abandon")
+        #expect(SessionControlLayout.captureLabel == "Capture intrusive thought")
+        #expect(SessionControlLayout.guidedLabel == "Guided exercise")
+        #expect(SessionControlLayout.captureWrappedLines.joined(separator: " ") == SessionControlLayout.captureLabel)
+    }
+
+    @Test func testTapTargetsAreAtLeastFortyFourPoints() {
+        #expect(SessionControlLayout.minimumTapTarget >= 44)
+        for label in [
+            SessionControlLayout.pauseLabel,
+            SessionControlLayout.resumeLabel,
+            SessionControlLayout.endEarlyLabel,
+            SessionControlLayout.extendOneLabel,
+            SessionControlLayout.extendFiveLabel,
+            SessionControlLayout.abandonLabel
+        ] {
+            #expect(SessionControlLayout.pillWidth(label) >= 44, "\(label) pill")
+        }
+    }
+
+    /// The acceptance check: at default 12pt mono, every narrow phone is too
+    /// narrow for one row, and the 2×2 cell still holds the widest label.
+    @Test func testNarrowPhonesUseTheGridAndTheLabelsFit() {
+        for width in narrowPhones {
+            let inner = SessionControlLayout.panelInnerWidth(screenWidth: width)
+            #expect(
+                SessionControlLayout.arrangement(panelInnerWidth: inner) == .twoByTwo,
+                "\(width)pt should wrap to the grid"
+            )
+            #expect(SessionControlLayout.actionLabelsFitGrid(panelInnerWidth: inner), "\(width)pt grid")
+            #expect(SessionControlLayout.abandonFits(panelInnerWidth: inner), "\(width)pt abandon")
+            #expect(
+                SessionControlLayout.captureLabelFits(barInnerWidth: SessionControlLayout.barInnerWidth(screenWidth: width)),
+                "\(width)pt capture"
+            )
+        }
+    }
+
+    /// Guided exercise makes the capture cluster wider than a 390pt bar, so
+    /// that row wraps. The capture pill still has the two icon buttons beside
+    /// it, and the full label fits there.
+    @Test func testCaptureWrapsBesideGuidedExerciseOnANarrowPhone() {
+        let bar = SessionControlLayout.barInnerWidth(screenWidth: 390)
+        #expect(SessionControlLayout.captureClusterWidth(showsGuided: true) > bar)
+        #expect(SessionControlLayout.captureLabelFits(barInnerWidth: bar))
+    }
+
+    /// A 440pt Pro Max panel holds one row. The grid remains correct anywhere
+    /// the row does not fit, which is what `ViewThatFits` selects.
+    @Test func testAWidePanelCanHoldOneRow() {
+        let wide = SessionControlLayout.panelInnerWidth(screenWidth: 440)
+        #expect(SessionControlLayout.arrangement(panelInnerWidth: wide) == .oneRow)
+        #expect(wide >= SessionControlLayout.actionRowWidth())
+    }
+
+    @Test func testPhoneLandscapeUsesSideBySideAndPortraitKeepsTheStack() {
+        let phones: [(portraitWidth: Double, portraitHeight: Double)] = [
+            (375, 667),
+            (390, 844),
+            (393, 852),
+            (402, 874),
+            (430, 932),
+            (440, 956)
+        ]
+        for phone in phones {
+            #expect(
+                SessionControlLayout.chromeLayout(width: phone.portraitWidth, height: phone.portraitHeight) == .bottomStack,
+                "\(phone.portraitWidth) portrait"
+            )
+            #expect(
+                SessionControlLayout.chromeLayout(width: phone.portraitHeight, height: phone.portraitWidth) == .sideBySide,
+                "\(phone.portraitWidth) landscape"
+            )
+        }
+    }
+
+    /// iPad landscape is short only relative to a phone. A 744pt-tall window
+    /// keeps the bottom stack; the row of actions fits that width.
+    @Test func testATabletHeightKeepsTheBottomStack() {
+        #expect(SessionControlLayout.chromeLayout(width: 1133, height: 744) == .bottomStack)
+        #expect(SessionControlLayout.chromeLayout(width: 1024, height: 768) == .bottomStack)
+    }
+
+    @Test func testTheLandscapeColumnFitsTheGridAndTheCaptureLabel() {
+        for windowWidth in [667.0, 844, 852, 874, 932, 956] {
+            let column = SessionControlLayout.sideColumnWidth(windowWidth: windowWidth)
+            #expect(column <= windowWidth * 0.5 + 0.001 || column == SessionControlLayout.minimumSideColumnWidth())
+            #expect(column <= SessionControlLayout.preferredSideColumnWidth)
+            let inner = SessionControlLayout.panelInnerWidth(screenWidth: column)
+            #expect(SessionControlLayout.actionLabelsFitGrid(panelInnerWidth: inner), "\(windowWidth) column")
+            #expect(SessionControlLayout.abandonFits(panelInnerWidth: inner))
+            #expect(
+                SessionControlLayout.captureLabelFits(
+                    barInnerWidth: SessionControlLayout.barInnerWidth(screenWidth: column)
+                ),
+                "\(windowWidth) capture"
+            )
+        }
+    }
+
+    /// iPhone 17 Pro portrait, inside a rough safe area, still has timer room
+    /// with the first-frame chrome estimate, so the controls do not scroll.
+    @Test func testPortraitEstimateLeavesTheTimerABand() {
+        let safeHeight = 874.0 - 59 - 34
+        #expect(!SessionControlLayout.secondaryChromeScrolls(
+            windowHeight: safeHeight,
+            secondaryHeight: SessionControlLayout.estimatedSecondaryHeight,
+            pinnedHeight: SessionControlLayout.estimatedPinnedHeight
+        ))
+        #expect(SessionControlLayout.timerBand(
+            windowHeight: safeHeight,
+            secondaryHeight: SessionControlLayout.estimatedSecondaryHeight,
+            pinnedHeight: SessionControlLayout.estimatedPinnedHeight
+        ) >= SessionControlLayout.minimumTimerBand)
+    }
+
+    /// A short window whose chrome is taller than the leftover scrolls the
+    /// secondary controls and still reserves the timer band.
+    @Test func testAShortWindowScrollsSecondaryChromeAndKeepsTheTimerBand() {
+        #expect(SessionControlLayout.secondaryChromeScrolls(
+            windowHeight: 500,
+            secondaryHeight: 400,
+            pinnedHeight: 110
+        ))
+        #expect(SessionControlLayout.timerBand(
+            windowHeight: 500,
+            secondaryHeight: 400,
+            pinnedHeight: 110
+        ) == SessionControlLayout.minimumTimerBand)
+    }
+}
