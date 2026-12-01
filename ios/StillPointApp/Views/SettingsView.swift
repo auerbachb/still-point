@@ -175,7 +175,7 @@ struct SettingsView: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(12), weight: .medium))
                     .foregroundStyle(Color(SPColor.fg4))
             }
             .padding(SPSpacing.s3)

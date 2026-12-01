@@ -142,7 +142,8 @@ struct MoodShiftSection: View {
             .font(SPFont.mono(10, weight: .medium))
             .foregroundStyle(Color(SPColor.fg4))
             .tracking(1.4)
-            .lineLimit(1)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func moodLabel(_ key: MoodKey) -> some View {
@@ -150,7 +151,8 @@ struct MoodShiftSection: View {
             .font(SPFont.mono(10, weight: .medium))
             .foregroundStyle(Color(SPColor.fg3))
             .tracking(1)
-            .lineLimit(1)
+            .lineLimit(4)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func wideRow(for key: MoodKey) -> some View {

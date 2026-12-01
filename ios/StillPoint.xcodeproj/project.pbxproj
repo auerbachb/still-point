@@ -50,6 +50,7 @@
 		32072FFE8D1D6CFC79FB776F /* WidgetTimelineReloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1323BADA0EDAEC51003268E7 /* WidgetTimelineReloader.swift */; };
 		37C49D8DB0FBE68121D0E89A /* DeepLinkCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A06CF870C831AE727052B94 /* DeepLinkCoordinator.swift */; };
 		380184EFB74132B005AEB0B8 /* 2.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 8F148BF8102DAF3A29A0BB13 /* 2.mp3 */; };
+		385E37AEE0ECB667FAAB3D12 /* DynamicTypeScaleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25249EBDD628AA910AE01C4B /* DynamicTypeScaleStore.swift */; };
 		39045EBEEF3AF94277B45E02 /* SessionStateBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF304356E66657666901E4F /* SessionStateBadge.swift */; };
 		39B0A335763543857EC8F4C9 /* FocusCategoryPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A8D4465D84DC0B443F6A4B /* FocusCategoryPickerView.swift */; };
 		3AD114B1095E5A14BABFA49B /* SPCapsuleButtonStyleUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 517F0317E312BF15558ABB1F /* SPCapsuleButtonStyleUITests.swift */; };
@@ -273,6 +274,7 @@
 		1F75039BBEED880C73680860 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
 		218693B76FDAF56B6E0321DE /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
 		23FA6DAE71EE23FAF8EE0F12 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		25249EBDD628AA910AE01C4B /* DynamicTypeScaleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicTypeScaleStore.swift; sourceTree = "<group>"; };
 		256101C55C4E5EF9CE549FCA /* 49.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 49.mp3; sourceTree = "<group>"; };
 		2CEF924AA8AB8BF6DDB6E3F2 /* SandCarrierView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandCarrierView.swift; sourceTree = "<group>"; };
 		2E5B29D01B4C3DF0E50DF5C5 /* SessionPhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionPhotoStore.swift; sourceTree = "<group>"; };
@@ -781,6 +783,7 @@
 			isa = PBXGroup;
 			children = (
 				CDB4B1423B22DD22F5B6E069 /* DesignTokens.swift */,
+				25249EBDD628AA910AE01C4B /* DynamicTypeScaleStore.swift */,
 				8346D8CE226D10233390A50B /* SPCapsuleButtonStyle.swift */,
 			);
 			path = Theme;
@@ -1179,6 +1182,7 @@
 				37C49D8DB0FBE68121D0E89A /* DeepLinkCoordinator.swift in Sources */,
 				C57D92D33ED679E23F5E2E49 /* DesignTokens.swift in Sources */,
 				5147B5721B90EB7D83D843FF /* DeviceTokenStore.swift in Sources */,
+				385E37AEE0ECB667FAAB3D12 /* DynamicTypeScaleStore.swift in Sources */,
 				1505292FB2D8A162DD13F8CC /* FocusActivityView.swift in Sources */,
 				541E925BE3AF12CE7B18082E /* FocusActivityViewModel.swift in Sources */,
 				39B0A335763543857EC8F4C9 /* FocusCategoryPickerView.swift in Sources */,

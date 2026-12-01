@@ -1135,11 +1135,11 @@ struct SessionView: View {
         return Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: appearance.systemImageName)
-                    .font(.system(size: 12))
+                    .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(12)))
                 Text(label)
                     .font(SPFont.mono(11))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(isOn ? Color(SPColor.fg2) : Color(SPColor.fg4))
             .padding(.horizontal, SPSpacing.s2)
@@ -1317,11 +1317,11 @@ struct SessionView: View {
             showCaptureHelper = true
         } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(16), weight: .medium))
                 .foregroundStyle(Color(SPColor.fg4))
                 .frame(
-                    width: CGFloat(SessionControlLayout.minimumTapTarget),
-                    height: CGFloat(SessionControlLayout.minimumTapTarget)
+                    minWidth: CGFloat(SessionControlLayout.minimumTapTarget),
+                    minHeight: CGFloat(SessionControlLayout.minimumTapTarget)
                 )
                 .contentShape(Rectangle())
         }
@@ -1344,11 +1344,11 @@ struct SessionView: View {
             setMinimalView(true)
         } label: {
             Image(systemName: "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: DynamicTypeScaleStore.shared.scaledPointSize(16), weight: .medium))
                 .foregroundStyle(Color(SPColor.fg3))
                 .frame(
-                    width: CGFloat(SessionControlLayout.minimumTapTarget),
-                    height: CGFloat(SessionControlLayout.minimumTapTarget)
+                    minWidth: CGFloat(SessionControlLayout.minimumTapTarget),
+                    minHeight: CGFloat(SessionControlLayout.minimumTapTarget)
                 )
                 .contentShape(Rectangle())
         }

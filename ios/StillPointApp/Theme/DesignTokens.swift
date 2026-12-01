@@ -167,28 +167,34 @@ public enum SPSpacing {
 // --font-serif and --font-mono in globals.css.
 
 public enum SPFont {
-    /// Serif font for body text, headings, brand
+    /// Serif font for body text, headings, brand. Scales with Dynamic Type (#1206).
     static func serif(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, design: .serif).weight(weight)
+        .system(size: scaled(size), design: .serif).weight(weight)
     }
 
     /// Serif italic for brand lockup and emphasis
     static func serifItalic(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, design: .serif).weight(weight).italic()
+        .system(size: scaled(size), design: .serif).weight(weight).italic()
     }
 
     /// Monospace for labels, stats, data
     static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, design: .monospaced).weight(weight)
+        .system(size: scaled(size), design: .monospaced).weight(weight)
     }
 
-    // Common presets
-    static let brandTitle = serifItalic(42, weight: .light)
-    static let brandSubtitle = mono(13, weight: .light)
-    static let dayNumber = mono(100, weight: .ultraLight)
-    static let timerDisplay = mono(80, weight: .ultraLight)
-    static let statValue = mono(28, weight: .light)
-    static let statLabel = mono(11, weight: .regular)
+    /// Computed, not stored: a `static let` would freeze the size from the first
+    /// read. The countdown (`timerDisplay`, 80) and the day number (100) scale
+    /// through `scaled` and stop at 1.25×, so 80 becomes at most 100.
+    static var brandTitle: Font { serifItalic(42, weight: .light) }
+    static var brandSubtitle: Font { mono(13, weight: .light) }
+    static var dayNumber: Font { mono(100, weight: .ultraLight) }
+    static var timerDisplay: Font { mono(80, weight: .ultraLight) }
+    static var statValue: Font { mono(28, weight: .light) }
+    static var statLabel: Font { mono(11, weight: .regular) }
+
+    private static func scaled(_ size: CGFloat) -> CGFloat {
+        DynamicTypeScaleStore.shared.scaledPointSize(size)
+    }
 }
 
 // MARK: - View Extensions

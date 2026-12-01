@@ -13,6 +13,7 @@ struct ThemedRootView: View {
     var body: some View {
         RootView()
             .preferredColorScheme(themeStore.mode.forcedScheme?.colorScheme)
+            .trackDynamicType()
     }
 }
 
