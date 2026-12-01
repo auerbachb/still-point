@@ -12,20 +12,26 @@ import UIKit
 /// the size changes.
 ///
 /// The store is filled from the system content-size category before the first
-/// frame, and `DynamicTypeBridge` copies SwiftUI's `dynamicTypeSize` on top of
-/// that so a preview or a test that sets the environment is not stuck on Large.
+/// frame. `DynamicTypeBridge` copies SwiftUI's `dynamicTypeSize` on appear and
+/// whenever it changes, so a preview or a test that sets the environment is not
+/// stuck on the system size. That copy happens outside `body`: writing the store
+/// while a view is evaluating is a state change during a view update.
 @Observable
 final class DynamicTypeScaleStore {
     static let shared = DynamicTypeScaleStore()
 
-    /// Read by `scaledPointSize`. That read is what puts the calling view on the
-    /// observation graph.
-    private(set) var category: DynamicTypeCategory = .large
+    /// Bumped only when the category changes. `category` reads it, and that read
+    /// is what puts the calling view on the observation graph.
+    private var revision = 0
+
+    /// The value itself is not observed. `apply` compares against this, so the
+    /// caller does not subscribe to the store it is about to write.
+    @ObservationIgnored private var storedCategory: DynamicTypeCategory = .large
 
     @ObservationIgnored private var observer: NSObjectProtocol?
 
     private init() {
-        category = DynamicTypeCategory(UIApplication.shared.preferredContentSizeCategory)
+        storedCategory = DynamicTypeCategory(UIApplication.shared.preferredContentSizeCategory)
         observer = NotificationCenter.default.addObserver(
             forName: UIContentSizeCategory.didChangeNotification,
             object: nil,
@@ -35,11 +41,17 @@ final class DynamicTypeScaleStore {
         }
     }
 
-    /// No-ops when the category is already current, so a view body can call this
-    /// on every pass without publishing a change.
+    var category: DynamicTypeCategory {
+        _ = revision
+        return storedCategory
+    }
+
+    /// No-ops when the category is already current. Does not read `category`,
+    /// so the call does not subscribe the caller to this store.
     func apply(_ category: DynamicTypeCategory) {
-        guard category != self.category else { return }
-        self.category = category
+        guard category != storedCategory else { return }
+        storedCategory = category
+        revision &+= 1
     }
 
     func scaledPointSize(_ base: CGFloat) -> CGFloat {
@@ -93,14 +105,20 @@ extension DynamicTypeCategory {
     }
 }
 
-/// Copies `dynamicTypeSize` into `DynamicTypeScaleStore` before the child body
-/// runs, so the first frame is already at the reader's size.
+/// Copies `dynamicTypeSize` into `DynamicTypeScaleStore` after the view appears
+/// and whenever the environment changes. The first frame uses the system
+/// content-size category the store read at init.
 private struct DynamicTypeBridge: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-        let _ = DynamicTypeScaleStore.shared.apply(DynamicTypeCategory(dynamicTypeSize))
         content
+            .onAppear {
+                DynamicTypeScaleStore.shared.apply(DynamicTypeCategory(dynamicTypeSize))
+            }
+            .onChange(of: dynamicTypeSize) { _, newValue in
+                DynamicTypeScaleStore.shared.apply(DynamicTypeCategory(newValue))
+            }
     }
 }
 
