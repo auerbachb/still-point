@@ -113,14 +113,20 @@ export function BlockTimer({
     const progress = isCurrent ? (elapsed - block.startTime) / block.duration : isFilled ? 1 : 0;
 
     return (
-      <div key={`${block.type}-${block.startTime}`} style={{
+      <div
+        key={`${block.type}-${block.startTime}`}
+        data-testid="timer-block"
+        data-state={isFilled ? "filled" : isCurrent ? "current" : "empty"}
+        style={{
         width: `${blockSize}px`, height: `${blockSize}px`, borderRadius: "10px",
         position: "relative", overflow: "hidden",
         border: `1px solid ${isFilled ? "var(--accent-green-border)" : isCurrent ? "var(--accent-amber-border)" : "var(--border-1)"}`,
         background: "var(--surface-1)",
         transition: "border-color 0.5s",
       }}>
-        <div style={{
+        <div
+          data-testid="timer-block-fill"
+          style={{
           position: "absolute", bottom: 0, left: 0, right: 0,
           height: `${progress * 100}%`,
           background: isFilled
@@ -129,12 +135,18 @@ export function BlockTimer({
           transition: isFilled ? "height 0.3s" : "none",
           opacity: isFilled ? 0.85 : 0.7,
         }} />
-        <div style={{
+        <div
+          data-testid="timer-block-label"
+          style={{
           position: "absolute", inset: 0,
           display: "flex", alignItems: "center", justifyContent: "center",
           fontSize: `${blockLabelSize}px`,
           fontFamily: "var(--font-mono)",
-          color: isFilled ? "var(--overlay-text)" : "var(--fg-4)",
+          color: isFilled
+            ? "var(--overlay-text)"
+            : isCurrent
+              ? "var(--block-label-current, var(--fg-4))"
+              : "var(--fg-4)",
           fontWeight: 500, zIndex: 1,
         }}>
           {block.label}
