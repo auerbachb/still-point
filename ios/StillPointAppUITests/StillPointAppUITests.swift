@@ -132,6 +132,7 @@ final class StillPointAppUITests: XCTestCase {
             sessionSeconds: 600,
             timerMultiplier: 2.0
         )
+        dismissSavePasswordPromptWhenItInterrupts()
         app.launch()
 
         waitForRoot("auth", in: app, failureMessage: "Auth screen did not appear", assertColdStart: true)
@@ -147,16 +148,10 @@ final class StillPointAppUITests: XCTestCase {
             app.otherElements["root.currentView.home"].waitForExistence(timeout: 25),
             "Home did not appear after login"
         )
-        // #1235: the system "Save Password?" sheet would take the Begin tap.
-        dismissSavePasswordPromptIfPresent()
-        let beginButton = app.buttons["home.beginButton"]
-        XCTAssertTrue(beginButton.waitForExistence(timeout: 8))
-        beginButton.tap()
+        // #1235: the system "Save Password?" sheet can take the Begin tap, and it
+        // arrives late, so tap until the session is up.
         // Wait for session root before terminating: terminate() during Begin's nav/audio init races launchd ("Failed to terminate ... :0").
-        XCTAssertTrue(
-            app.otherElements["root.currentView.session"].waitForExistence(timeout: 30),
-            "Session screen did not appear after Begin tap"
-        )
+        tapBeginUntilSessionOpens(in: app)
         // Let session chrome/timer settle before terminate (macos-26 launchd race).
         _ = app.staticTexts["session.timerLabel"].waitForExistence(timeout: 8)
         app.launchEnvironment["SP_UI_TEST_SEED_AUTH"] = "1"

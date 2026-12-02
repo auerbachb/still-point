@@ -326,10 +326,13 @@ extension StillPointAppUITests {
     /// #1235: after a login through the form, iOS can show its own
     /// "Save Password?" sheet over Home (seen on CI: iPhone 17 Pro, iOS 26.5).
     /// It belongs to the system, not the app, so the app's element tree does
-    /// not show it and a tap aimed at Home lands on the sheet instead. Waits
-    /// up to `timeout` for the sheet's "Not Now" and taps it. The sheet
-    /// arrives a few seconds after Home does, so this is a wait, not one check.
-    func dismissSavePasswordPromptIfPresent(timeout: TimeInterval = 6) {
+    /// not show it and a tap aimed at Home lands on the sheet instead. It also
+    /// arrives late: 12 seconds or more after Home on a slow runner, so no
+    /// fixed wait before the tap is long enough.
+    ///
+    /// Returns true when it found the sheet's "Not Now" and tapped it.
+    @discardableResult
+    func dismissSavePasswordPromptIfPresent(timeout: TimeInterval = 2) -> Bool {
         let hosts = ["com.apple.springboard", "com.apple.AuthenticationServicesUI", "com.apple.Passwords"]
             .map { XCUIApplication(bundleIdentifier: $0) }
         let deadline = Date().addingTimeInterval(timeout)
@@ -339,11 +342,51 @@ extension StillPointAppUITests {
                 if notNow.exists {
                     notNow.tap()
                     RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-                    return
+                    return true
                 }
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         } while Date() < deadline
+        return false
+    }
+
+    /// #1235: lets XCTest clear the "Save Password?" sheet when it is what
+    /// blocks a tap on the app, whichever system process is showing it.
+    func dismissSavePasswordPromptWhenItInterrupts() {
+        addUIInterruptionMonitor(withDescription: "Save Password prompt") { alert in
+            let notNow = alert.buttons["Not Now"]
+            guard notNow.exists else { return false }
+            notNow.tap()
+            return true
+        }
+    }
+
+    /// #1235: taps Begin until the session opens. A tap the "Save Password?"
+    /// sheet swallowed leaves the app on Home, so each round clears the sheet
+    /// and taps again. Begin is gone once the session is up, so a tap that
+    /// worked is never repeated.
+    func tapBeginUntilSessionOpens(
+        in app: XCUIApplication,
+        attempts: Int = 5,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let beginButton = app.buttons["home.beginButton"]
+        let session = app.otherElements["root.currentView.session"]
+        XCTAssertTrue(beginButton.waitForExistence(timeout: 8), file: file, line: line)
+        for _ in 0..<attempts {
+            dismissSavePasswordPromptIfPresent()
+            if beginButton.exists, beginButton.isHittable {
+                beginButton.tap()
+            }
+            if session.waitForExistence(timeout: 6) { return }
+        }
+        XCTAssertTrue(
+            session.waitForExistence(timeout: 6),
+            "Session screen did not appear after Begin tap",
+            file: file,
+            line: line
+        )
     }
 
     func dismissKeyboardIfPresent(in app: XCUIApplication) {
