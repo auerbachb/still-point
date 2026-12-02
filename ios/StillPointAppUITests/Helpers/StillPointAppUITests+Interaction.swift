@@ -375,9 +375,18 @@ extension StillPointAppUITests {
         let session = app.otherElements["root.currentView.session"]
         XCTAssertTrue(beginButton.waitForExistence(timeout: 8), file: file, line: line)
         for _ in 0..<attempts {
-            dismissSavePasswordPromptIfPresent()
+            let dismissed = dismissSavePasswordPromptIfPresent()
             if beginButton.exists, beginButton.isHittable {
                 beginButton.tap()
+            } else if beginButton.exists, !dismissed {
+                // #1237: Begin is there but covered, and the sheet's button was
+                // not found by name (on CI, iOS 26.5, it is in none of the
+                // processes checked above). Tap where its "Not Now" sits: left
+                // of center, below the middle of the screen. Only when Begin is
+                // covered, so this never lands on Home's own buttons.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .withOffset(CGVector(dx: -74, dy: 110))
+                    .tap()
             }
             if session.waitForExistence(timeout: 6) { return }
         }
