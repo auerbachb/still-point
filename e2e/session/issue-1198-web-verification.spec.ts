@@ -350,14 +350,19 @@ test.describe("#688 sound toggle pills @320px", () => {
 
     const toggles = soundToggles(page);
     await expect(toggles.first()).toBeVisible();
-    const count = await toggles.count();
-    const tops: number[] = [];
-    for (let i = 0; i < count; i += 1) {
-      tops.push((await toggles.nth(i).boundingBox())!.y);
-    }
-    const cueTop = (await page.getByTestId("session.cueMode").boundingBox())!.y;
-    tops.push(cueTop);
-    expect(Math.max(...tops) - Math.min(...tops), `pill tops=${tops.join(",")}`).toBeLessThanOrEqual(3);
+    await expect(page.getByTestId("session.cueMode")).toBeVisible();
+    // #1237: one read for every box. Reading them one round trip at a time let
+    // the session screen shift between reads (tops 739, 739, 779 on CI), which
+    // looked like a wrap. Retried, so a read taken mid-shift is not the verdict.
+    await expect(async () => {
+      const tops = await page.evaluate(() =>
+        [...document.querySelectorAll("[data-sound-toggle], [data-testid='session.cueMode']")].map(
+          (el) => el.getBoundingClientRect().top,
+        ),
+      );
+      expect(tops.length, "two pills and the cue control").toBeGreaterThanOrEqual(3);
+      expect(Math.max(...tops) - Math.min(...tops), `pill tops=${tops.join(",")}`).toBeLessThanOrEqual(3);
+    }).toPass({ timeout: 8_000 });
   });
 
   test("each pill exposes aria-pressed and flips it on tap", async ({ page, ensureLoggedIn }) => {

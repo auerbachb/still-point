@@ -3,6 +3,13 @@ import AuthenticationServices
 import StillPointShared
 
 struct AuthView: View {
+    /// #1237: false only under UI tests. With the password content types on the
+    /// fields, iOS offers to save the fixture password after a test logs in, and
+    /// its "Save Password?" sheet covers Home and takes the test's next tap.
+    /// `.oneTimeCode` on the secure field is what stops the offer.
+    private static let offersPasswordManager =
+        ProcessInfo.processInfo.environment["SP_UI_TEST_MODE"] != "1"
+
     let appVM: AppViewModel
     @State private var vm = AuthViewModel()
     @State private var appleSignInRawNonce: String?
@@ -51,7 +58,7 @@ struct AuthView: View {
                     }
 
                     styledField("Email", text: $vm.email)
-                        .textContentType(.emailAddress)
+                        .textContentType(Self.offersPasswordManager ? .emailAddress : nil)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .accessibilityIdentifier("auth.emailField")
@@ -64,7 +71,9 @@ struct AuthView: View {
                     }
 
                     SecureField("Password", text: $vm.password)
-                        .textContentType(vm.isSignUp ? .newPassword : .password)
+                        .textContentType(
+                            Self.offersPasswordManager ? (vm.isSignUp ? .newPassword : .password) : .oneTimeCode
+                        )
                         .font(SPFont.serif(17))
                         .padding(.horizontal, SPSpacing.s3)
                         .padding(.vertical, SPSpacing.s2)
