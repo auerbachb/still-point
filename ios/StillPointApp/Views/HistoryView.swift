@@ -676,6 +676,14 @@ struct HistoryView: View {
 
     // MARK: - Session Row
 
+    /// Share of the bar track a session fills, capped at 1: focus sessions stay out of
+    /// `maxDuration`, so a long one can run past it (#839).
+    private func sessionBarFraction(_ session: SessionDTO) -> CGFloat {
+        vm.maxDuration > 0
+            ? min(1, CGFloat(session.actualTime ?? session.duration) / CGFloat(vm.maxDuration))
+            : 0
+    }
+
     @ViewBuilder
     private func sessionRow(session: SessionDTO, sessionIndexInDay: Int, showDateColumn: Bool) -> some View {
         let isExpanded = vm.expandedSessionId == session.id
@@ -703,9 +711,7 @@ struct HistoryView: View {
                         // #839: capped at full width. Focus sessions stay out of
                         // `maxDuration` (`HistoryJourney.barScaleSeconds`), so a long
                         // one can run past it.
-                        let barFraction = vm.maxDuration > 0
-                            ? min(1, CGFloat(session.actualTime ?? session.duration) / CGFloat(vm.maxDuration))
-                            : 0
+                        let barFraction = sessionBarFraction(session)
                         let barWidth = geo.size.width * barFraction
                         let clearWidth = barWidth * CGFloat(session.clearPercent) / 100.0
                         let thinkWidth = barWidth - clearWidth
@@ -754,6 +760,14 @@ struct HistoryView: View {
                 .padding(.vertical, 2)
             }
             .accessibilityIdentifier("history.session.\(session.id)")
+            // #949: the bar is drawn inside the row button, which hides it from UI tests.
+            // Under UI tests only, publish its share of the track (0 to 100) as the row's
+            // value so a test can check the cap. Users' VoiceOver reads nothing extra.
+            .accessibilityValue(
+                ProcessInfo.processInfo.environment["SP_UI_TEST_MODE"] == "1"
+                    ? "bar \(Int((sessionBarFraction(session) * 100).rounded()))"
+                    : ""
+            )
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 4) {

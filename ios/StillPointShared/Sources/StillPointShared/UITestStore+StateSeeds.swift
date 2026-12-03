@@ -21,8 +21,8 @@ extension UITestStore {
     ///   reads the same before and after 6:00 local.
     /// - Dual track starts the day after the fork (`forkDay + 1`), the first day it
     ///   can be on (#240).
-    /// - `focusHistory`: three completed focus sessions over the last three days,
-    ///   two with a category and one without.
+    /// - `focusHistory`: four completed focus sessions over the last four days:
+    ///   reading, writing, one without a category, and a 15-minute listening one (#949).
     static func makeStateSeeded(
         seedAuthenticated: Bool,
         dualTrack: UITestDualTrackSeed,
@@ -83,9 +83,15 @@ extension UITestStore {
         if focusHistory {
             sessions += [
                 // Focus saves number from day 1 (`FocusActivityLogic`, `max(..., 1)`).
-                seedFocusSit(id: "ui-seed-focus-reading", dayNumber: 3, sessionDate: day(-1), category: .reading),
-                seedFocusSit(id: "ui-seed-focus-writing", dayNumber: 2, sessionDate: day(-2), category: .writing),
-                seedFocusSit(id: "ui-seed-focus-uncategorised", dayNumber: 1, sessionDate: day(-3), category: nil),
+                seedFocusSit(id: "ui-seed-focus-reading", dayNumber: 4, sessionDate: day(-1), category: .reading),
+                seedFocusSit(id: "ui-seed-focus-writing", dayNumber: 3, sessionDate: day(-2), category: .writing),
+                seedFocusSit(id: "ui-seed-focus-uncategorised", dayNumber: 2, sessionDate: day(-3), category: nil),
+                // #949: "Focus · Listening" is the label that wraps to two lines, and
+                // 15 minutes runs well past the meditation bars' scale.
+                seedFocusSit(
+                    id: "ui-seed-focus-listening", dayNumber: 1, sessionDate: day(-4), category: .listening,
+                    seconds: 900
+                ),
             ]
         }
 
@@ -137,15 +143,21 @@ extension UITestStore {
 
     /// A completed focus session, logged on the web: its category is kept only when
     /// one was picked (#839).
-    private static func seedFocusSit(id: String, dayNumber: Int, sessionDate: String, category: FocusCategory?) -> SessionDTO {
+    private static func seedFocusSit(
+        id: String,
+        dayNumber: Int,
+        sessionDate: String,
+        category: FocusCategory?,
+        seconds: Int = 600
+    ) -> SessionDTO {
         SessionDTO(
             id: id,
             dayNumber: dayNumber,
             sessionType: .focus,
-            duration: 600,
+            duration: seconds,
             bonusSeconds: nil,
             completed: true,
-            actualTime: 600,
+            actualTime: seconds,
             clearPercent: 70,
             thoughtCount: 0,
             mindStateLog: [],

@@ -45,7 +45,7 @@ Add a new knob as one row in the table that fits, naming the issue that added it
 
 ## Account state (#1199)
 
-These replace the persisted store with a fixture in the named state, so the seed applies on every launch. They're counted back from the practice day (the device clock, with the 6:00 grace rule), and the store's `me()` answers with the seeded recovery ramp. The clock and buddy-invite seeds are below (#1204).
+These replace the persisted store with a fixture in the named state, so the seed applies on every launch. They're counted back from the practice day (the business clock, which is the device clock unless `SP_UI_TEST_NOW` sets it, with the 6:00 grace rule), and the store's `me()` answers with the seeded recovery ramp. The clock and buddy-invite seeds are below (#1204).
 
 | Key | Effect |
 |-----|--------|
@@ -53,7 +53,7 @@ These replace the persisted store with a fixture in the named state, so the seed
 | `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` | As above with a completed Track One sit today, so only Track Two is due. Wins over `SP_UI_TEST_DUAL_TRACK`. |
 | `SP_UI_TEST_RECOVERY_RAMP=1` | Active recovery ramp (step 2 of 3) back to the open day: day 3, or day 56 with dual track. The last completed Track One sit is four days back, so it reads as a missed-day gap. |
 | `SP_UI_TEST_YESTERDAY_DONE=1` | #1204: single-track account (day 3) with completed Track One sits yesterday and the day before. Pair it with `SP_UI_TEST_NOW` to open at a known time of day. |
-| `SP_UI_TEST_FOCUS_HISTORY=1` | Three completed web-logged focus sessions over the last three days, numbered from focus day 1: reading, writing, and one with no category. |
+| `SP_UI_TEST_FOCUS_HISTORY=1` | Four completed web-logged focus sessions over the last four days, numbered from focus day 1: reading, writing, one with no category, and a 15-minute listening one (#949). |
 
 With `SP_UI_TEST_DUAL_TRACK=1` or `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` (exactly `1`), Home also shows the "Combine today's sits" action when the account is offered it (#1215). Every other UI-test launch still hides it, as before, so it cannot push the Begin buttons off screen in existing tests. No new flag: the seeds above are the switch.
 
