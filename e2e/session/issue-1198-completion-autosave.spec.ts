@@ -132,9 +132,18 @@ test.describe("completion screen autosave and return (#787)", () => {
     await expect(page.getByText("note saved")).toBeVisible();
     expect(storedNote(mockApiState)).toEqual(["short lived"]);
 
-    // The clear reaches the server through the same batch route (#792); the
-    // stand-in has no delete model, so what is asserted is that the request
-    // carries the clear flag rather than another note.
+    // The clear reaches the server through the same batch route (#792). The
+    // auth fixture has no delete model, so this layer deletes the session's
+    // completion note the way the real route does, then lets the fixture answer.
+    await page.route("**/api/thoughts/batch", async (route) => {
+      const body = route.request().postDataJSON() as { sessionId?: string; clearCompletionNote?: true };
+      if (body?.clearCompletionNote) {
+        mockApiState.thoughts = mockApiState.thoughts.filter(
+          (t) => !(t.timeInSession === -1 && t.sessionId === body.sessionId),
+        );
+      }
+      return route.fallback();
+    });
     const savedSession = mockApiState.sessions[0];
     const clearRequest = page.waitForRequest(
       (req) => req.url().endsWith("/api/thoughts/batch") && req.postDataJSON()?.clearCompletionNote === true,
@@ -145,6 +154,7 @@ test.describe("completion screen autosave and return (#787)", () => {
     expect(clearBody.sessionId, "the clear names the session that was just saved").toBe(savedSession.id);
     expect(clearBody.dayNumber).toBe((savedSession as { dayNumber?: number }).dayNumber);
     expect(clearBody.thoughts).toEqual([]);
+    await expect.poll(() => storedNote(mockApiState), "the note is gone from the stored thoughts").toEqual([]);
     await expect(page.getByRole("button", { name: "Begin", exact: true })).toBeVisible();
   });
 });
