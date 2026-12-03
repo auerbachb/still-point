@@ -178,6 +178,45 @@ public actor APIClient {
         let _: [String: Bool] = try await post("/api/auth/logout", body: Optional<String>.none)
     }
 
+    /// #1250: ends the session on this device without touching the network.
+    ///
+    /// Captures the credentials that are about to go (bearer token and the API
+    /// host's cookies), then clears every local session artifact in one actor step
+    /// with no suspension between, so the credentials returned are the signing-out
+    /// account's even if someone signs in the instant after. Send the remote half
+    /// with `signOutTransport()`.
+    public func endSessionLocally() async -> CapturedSession {
+        let captured = capturedSession()
+        clearLocalSessionArtifacts()
+        if let uiTestAPIStore {
+            _ = await uiTestAPIStore.logout()
+            return .empty
+        }
+        return captured
+    }
+
+    /// The transport for `SignOutCoordinator`. Requests carry only the captured
+    /// credentials, over a session with no cookie handling, so they neither read nor
+    /// write the shared jar or token store.
+    public func signOutTransport() -> SignOutTransport {
+        APIClientSignOutTransport(
+            baseURLProvider: { [weak self] in await self?.currentBaseURL() ?? Self.defaultBaseURL },
+            isUITest: uiTestAPIStore != nil
+        )
+    }
+
+    /// Read at send time, so a runtime `setBaseURL(_:)` (local dev) is honored.
+    func currentBaseURL() -> URL { baseURL }
+
+    private func capturedSession() -> CapturedSession {
+        let storage = session.configuration.httpCookieStorage ?? .shared
+        var cookieHeader: String?
+        if let cookies = storage.cookies(for: baseURL), !cookies.isEmpty {
+            cookieHeader = HTTPCookie.requestHeaderFields(with: cookies)["Cookie"]
+        }
+        return CapturedSession(bearerToken: AuthTokenStore.load(), cookieHeader: cookieHeader)
+    }
+
     public func deleteAccount() async throws {
         if let uiTestAPIStore {
             if await uiTestAPIStore.deleteAccount() {
@@ -721,4 +760,64 @@ public struct APIError: Error, LocalizedError {
 private struct ErrorResponse: Codable {
     let error: String
     let code: String?
+}
+
+/// Sends the sign-out's remote calls with captured credentials (#1250).
+struct APIClientSignOutTransport: SignOutTransport {
+    let baseURLProvider: @Sendable () async -> URL
+    let isUITest: Bool
+
+    /// No cookie storage, no cookie handling: nothing from or to the shared jar.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 30
+        return URLSession(configuration: config)
+    }()
+
+    func unregisterDevice(_ owed: OwedSignOut) async throws {
+        if isUITest { return }
+        var request = makeRequest(
+            method: "DELETE", path: "/api/device-token", session: owed.session, baseURL: await baseURLProvider()
+        )
+        request.httpBody = try JSONEncoder().encode(
+            DeviceTokenRegistrationRequest(token: owed.token, apnsEnvironment: owed.apnsEnvironment)
+        )
+        try await send(request)
+    }
+
+    func serverLogout(_ session: CapturedSession) async throws {
+        if isUITest { return }
+        let baseURL = await baseURLProvider()
+        try await send(makeRequest(method: "POST", path: "/api/auth/logout", session: session, baseURL: baseURL))
+    }
+
+    func makeRequest(method: String, path: String, session: CapturedSession, baseURL: URL) -> URLRequest {
+        let url = URL(string: path, relativeTo: baseURL)?.absoluteURL ?? baseURL.appendingPathComponent(path)
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpShouldHandleCookies = false
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("ios", forHTTPHeaderField: "X-Still-Point-Client")
+        if let token = session.bearerToken {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let cookie = session.cookieHeader {
+            request.setValue(cookie, forHTTPHeaderField: "Cookie")
+        }
+        return request
+    }
+
+    private func send(_ request: URLRequest) async throws {
+        let (_, response) = try await Self.session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError(status: 0, message: "Invalid response")
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            throw APIError(status: http.statusCode, message: "Request failed")
+        }
+    }
 }
