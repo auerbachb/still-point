@@ -11,6 +11,11 @@ import WatchKit
 /// that are a few dozen milliseconds apart, so a minute burst is one tap
 /// rather than the phone's counted series.
 enum WatchHaptics {
+    /// Acknowledges an explicit new countdown, not a resumed or restored timer.
+    static func started() {
+        WKInterfaceDevice.current().play(.start)
+    }
+
     static let prefs = AudioEngine.SoundPrefs(
         tick: false,
         chime: false,
