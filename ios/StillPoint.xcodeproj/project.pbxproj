@@ -138,6 +138,7 @@
 		9FBE2F4A5E19FC2198A8E2AC /* BreathCountingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE274D36C519BE1A4EB6708 /* BreathCountingViewModel.swift */; };
 		A1636CD509D32399A02C45B3 /* AppBlockingShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDFD4FE5B2BFD74718DC3CE1 /* AppBlockingShared.swift */; };
 		A21FE7A1E00EA88626526059 /* BuddyCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69FDE084FF9D5E20CF6725A2 /* BuddyCalendarView.swift */; };
+		A41A8463C92B967A6352AB60 /* WatchBreathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC08B7D75439DE79E48B4B47 /* WatchBreathView.swift */; };
 		A564D3891222DA735A7F96B7 /* StillPointAppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0D9EC50BFCE181AA8F6E7E /* StillPointAppUITests.swift */; };
 		A610AE1150065B2EF810156A /* WatchCountdownModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359C20BB0D4F84BA95ABE585 /* WatchCountdownModel.swift */; };
 		AB66EBC7FF6443F7C6B2221D /* 9.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 8DF4F7FCFF2ADC4C4AB58684 /* 9.mp3 */; };
@@ -384,6 +385,7 @@
 		A9A8AF7D5CBEF26711433412 /* WatchSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionStore.swift; sourceTree = "<group>"; };
 		AB8762D63FDB945A01DEA97F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ABE274D36C519BE1A4EB6708 /* BreathCountingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreathCountingViewModel.swift; sourceTree = "<group>"; };
+		AC08B7D75439DE79E48B4B47 /* WatchBreathView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBreathView.swift; sourceTree = "<group>"; };
 		AC0D9EC50BFCE181AA8F6E7E /* StillPointAppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StillPointAppUITests.swift; sourceTree = "<group>"; };
 		AD56539A4822B6F632F6CEC0 /* DeviceTokenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTokenStore.swift; sourceTree = "<group>"; };
 		AD7F00E504C2F6E3886CC48E /* AppViewModel+DeepLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppViewModel+DeepLinks.swift"; sourceTree = "<group>"; };
@@ -769,6 +771,7 @@
 			children = (
 				A171853EE58CB66DD05E278B /* Info.plist */,
 				1B4705EB5C746C403150F1C0 /* StillPointWatchApp.swift */,
+				AC08B7D75439DE79E48B4B47 /* WatchBreathView.swift */,
 				359C20BB0D4F84BA95ABE585 /* WatchCountdownModel.swift */,
 				7361A3A4807B8DCD213B7DBB /* WatchHaptics.swift */,
 				B7F9486793402EF4763C2FF8 /* WatchRootView.swift */,
@@ -1127,6 +1130,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				12AF227046BD68887C4193EF /* StillPointWatchApp.swift in Sources */,
+				A41A8463C92B967A6352AB60 /* WatchBreathView.swift in Sources */,
 				A610AE1150065B2EF810156A /* WatchCountdownModel.swift in Sources */,
 				C1ECD19700A8F2AA4ECB8669 /* WatchHaptics.swift in Sources */,
 				DA23DB6D21F8A22F604E02B0 /* WatchRootView.swift in Sources */,

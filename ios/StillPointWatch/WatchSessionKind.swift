@@ -7,7 +7,8 @@ import StillPointShared
 /// The iPhone calls the later period Evening (`SessionPeriod.pm`); this screen
 /// says Afternoon, which is the same sit. Quick and focus use the shared
 /// duration functions. Breath counting is open-ended (`duration` 0) and has
-/// no countdown, so it is not offered here.
+/// no countdown, so it is not one of these kinds: it has its own screen
+/// (`WatchBreathView`, #427).
 enum WatchSessionKind: String, CaseIterable, Identifiable {
     case morning
     case afternoon

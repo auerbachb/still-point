@@ -5,6 +5,7 @@ struct WatchRootView: View {
     @StateObject private var store = WatchSessionStore()
     @Environment(\.scenePhase) private var scenePhase
     @State private var active: WatchSessionKind?
+    @State private var breathOpen = false
     @State private var didRestore = false
 
     var body: some View {
@@ -13,6 +14,10 @@ struct WatchRootView: View {
                 if let active {
                     WatchCountdownView(kind: active, store: store) {
                         self.active = nil
+                    }
+                } else if breathOpen {
+                    WatchBreathView(store: store) {
+                        breathOpen = false
                     }
                 } else {
                     sessionList
@@ -24,6 +29,8 @@ struct WatchRootView: View {
             guard !didRestore else { return }
             didRestore = true
             active = store.activeKind
+            // A breath count still open reopens on its count (#427).
+            breathOpen = active == nil && store.breathRun != nil
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -32,20 +39,39 @@ struct WatchRootView: View {
     }
 
     private var sessionList: some View {
-        List(WatchSessionKind.allCases) { kind in
+        List {
+            ForEach(WatchSessionKind.allCases) { kind in
+                Button {
+                    store.begin(kind)
+                    active = kind
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(kind.title)
+                        Text(store.lengthLabel(for: kind))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityIdentifier("watch.start.\(kind.rawValue)")
+                .accessibilityLabel("\(kind.title), \(FocusActivity.spokenDuration(store.duration(for: kind)))")
+            }
+            // Open-ended: counts up from the first tap, so no length is shown.
             Button {
-                store.begin(kind)
-                active = kind
+                store.beginBreath()
+                breathOpen = true
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.title)
-                    Text(store.lengthLabel(for: kind))
+                    Text("Breath counting")
+                    Text("Tap in, tap out")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .accessibilityIdentifier("watch.start.\(kind.rawValue)")
-            .accessibilityLabel("\(kind.title), \(FocusActivity.spokenDuration(store.duration(for: kind)))")
+            .accessibilityIdentifier("watch.start.breath")
+            NavigationLink("History") {
+                WatchHistoryView(store: store)
+            }
+            .accessibilityIdentifier("watch.history")
         }
         .navigationTitle("Still Point")
     }
