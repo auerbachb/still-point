@@ -24,87 +24,12 @@ struct IntentionsView: View {
                 if let error = model.error {
                     Section { Text(error).foregroundStyle(.red).accessibilityIdentifier("intentions.error") }
                 }
-                Section(editingId == nil ? "Add an intention" : "Edit intention") {
-                    TextField("Intention title", text: $title, axis: .vertical)
-                        .accessibilityIdentifier("intentions.title")
-                    TextField("Why it matters to you (optional)", text: $details, axis: .vertical)
-                        .lineLimit(3...8)
-                        .accessibilityIdentifier("intentions.details")
-                    Text("Title: \(title.utf16.count)/80 · Details: \(details.utf16.count)/2_000")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button(editingId == nil ? "Save intention" : "Save changes") {
-                        Task {
-                            if await model.save(id: editingId, title: title, details: details) {
-                                editingId = nil; title = ""; details = ""
-                            }
-                        }
-                    }
-                    .disabled(!validDraft || model.busy)
-                    .accessibilityIdentifier("intentions.save")
-                    if editingId != nil {
-                        Button("Cancel edit") { editingId = nil; title = ""; details = "" }.disabled(model.busy)
-                    }
-                }
+                editorSection
                 if let state = model.state, model.isCurrent {
-                    Section("Your intentions") {
-                        if state.intentions.isEmpty { Text("What would you like your practice to support?").foregroundStyle(.secondary) }
-                        ForEach(state.intentions) { intention in
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text(intention.title).font(.headline)
-                                if !intention.details.isEmpty { Text(intention.details) }
-                                if intention.archived { Text("Archived").foregroundStyle(.secondary) }
-                                else {
-                                    Button(state.selected?.id == intention.id ? "Shown on Home" : "Show on Home") {
-                                        Task { await model.select(intention.id) }
-                                    }
-                                    .disabled(model.busy || state.selected?.id == intention.id)
-                                    .accessibilityIdentifier("intentions.select.\(intention.id)")
-                                }
-                                HStack {
-                                    Button("Edit") { editingId = intention.id; title = intention.title; details = intention.details }
-                                    Spacer()
-                                    Button(intention.archived ? "Restore" : "Archive") { Task { await model.archive(intention) } }
-                                }
-                                .disabled(model.busy)
-                            }
-                            .buttonStyle(.borderless)
-                            .padding(.vertical, 8)
-                        }
-                        if state.selected != nil {
-                            Button("Clear Home intention") { Task { await model.select(nil) } }.disabled(model.busy)
-                        }
-                    }
+                    catalogSection(state)
                     IntentionReminderForm(model: model, state: state)
-                    Section("Delivery channels") {
-                        Text(state.pushEnabled ? "Push is enabled for your account." : "Enable push in Settings to receive intention notifications.")
-                        Button("Notification settings") {
-                            dismiss()
-                            appVM.selectedTab = MainTab.settings.rawValue
-                        }
-                        if state.telegramConfigured {
-                            Text(state.telegramConnected ? "Telegram is connected." : "Connect your private Telegram chat, then turn reminders on.")
-                            if state.telegramConnected {
-                                Button("Disconnect Telegram", role: .destructive) { Task { await model.disconnectTelegram() } }
-                            } else {
-                                Button("Connect Telegram") { Task { await model.connectTelegram() } }
-                                if let url = model.telegramURL {
-                                    Link("Open Telegram and start the bot", destination: url)
-                                    Text("This one-use link expires in ten minutes. Return here and refresh after connecting.").font(.caption)
-                                }
-                            }
-                        } else { Text("Telegram is not available on this deployment.").foregroundStyle(.secondary) }
-                        Button("Refresh connection") { Task { await model.load() } }
-                    }
-                    .disabled(model.busy)
-                    Section("Recent intention notes") {
-                        if state.notes.isEmpty { Text("Optional notes can be added before a sit.").foregroundStyle(.secondary) }
-                        ForEach(state.notes) { note in
-                            VStack(alignment: .leading, spacing: 8) {
-                                if let intention = state.intentions.first(where: { $0.id == note.intentionId }) { Text(intention.title).font(.caption).foregroundStyle(.secondary) }
-                                Text(note.body)
-                            }
-                        }
-                    }
+                    deliverySection(state)
+                    notesSection(state)
                 } else if model.busy { ProgressView("Loading intentions…") }
                 else { Button("Retry loading intentions") { Task { await model.load() } } }
             }
@@ -115,6 +40,98 @@ struct IntentionsView: View {
             .interactiveDismissDisabled(model.busy)
         }
     }
+
+    private var editorSection: some View {
+        Section(editingId == nil ? "Add an intention" : "Edit intention") {
+            TextField("Intention title", text: $title, axis: .vertical)
+                .accessibilityIdentifier("intentions.title")
+            TextField("Why it matters to you (optional)", text: $details, axis: .vertical)
+                .lineLimit(3...8)
+                .accessibilityIdentifier("intentions.details")
+            Text("Title: \(title.utf16.count)/80 · Details: \(details.utf16.count)/2_000")
+                .font(.caption).foregroundStyle(.secondary)
+            Button(editingId == nil ? "Save intention" : "Save changes") {
+                Task {
+                    if await model.save(id: editingId, title: title, details: details) {
+                        editingId = nil; title = ""; details = ""
+                    }
+                }
+            }
+            .disabled(!validDraft || model.busy)
+            .accessibilityIdentifier("intentions.save")
+            if editingId != nil {
+                Button("Cancel edit") { editingId = nil; title = ""; details = "" }.disabled(model.busy)
+            }
+        }
+    }
+
+    private func catalogSection(_ state: IntentionStateDTO) -> some View {
+        Section("Your intentions") {
+            if state.intentions.isEmpty { Text("What would you like your practice to support?").foregroundStyle(.secondary) }
+            ForEach(state.intentions) { intention in
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(intention.title).font(.headline)
+                    if !intention.details.isEmpty { Text(intention.details) }
+                    if intention.archived { Text("Archived").foregroundStyle(.secondary) }
+                    else {
+                        Button(state.selected?.id == intention.id ? "Shown on Home" : "Show on Home") {
+                            Task { await model.select(intention.id) }
+                        }
+                        .disabled(model.busy || state.selected?.id == intention.id)
+                        .accessibilityIdentifier("intentions.select.\(intention.id)")
+                    }
+                    HStack {
+                        Button("Edit") { editingId = intention.id; title = intention.title; details = intention.details }
+                        Spacer()
+                        Button(intention.archived ? "Restore" : "Archive") { Task { await model.archive(intention) } }
+                    }
+                    .disabled(model.busy)
+                }
+                .buttonStyle(.borderless)
+                .padding(.vertical, 8)
+            }
+            if state.selected != nil {
+                Button("Clear Home intention") { Task { await model.select(nil) } }.disabled(model.busy)
+            }
+        }
+    }
+
+    private func deliverySection(_ state: IntentionStateDTO) -> some View {
+        Section("Delivery channels") {
+            Text(state.pushEnabled ? "Push is enabled for your account." : "Enable push in Settings to receive intention notifications.")
+            Button("Notification settings") {
+                dismiss()
+                appVM.selectedTab = MainTab.settings.rawValue
+            }
+            if state.telegramConfigured {
+                Text(state.telegramConnected ? "Telegram is connected." : "Connect your private Telegram chat, then turn reminders on.")
+                if state.telegramConnected {
+                    Button("Disconnect Telegram", role: .destructive) { Task { await model.disconnectTelegram() } }
+                } else {
+                    Button("Connect Telegram") { Task { await model.connectTelegram() } }
+                    if let url = model.telegramURL {
+                        Link("Open Telegram and start the bot", destination: url)
+                        Text("This one-use link expires in ten minutes. Return here and refresh after connecting.").font(.caption)
+                    }
+                }
+            } else { Text("Telegram is not available on this deployment.").foregroundStyle(.secondary) }
+            Button("Refresh connection") { Task { await model.load() } }
+        }
+        .disabled(model.busy)
+    }
+
+    private func notesSection(_ state: IntentionStateDTO) -> some View {
+        Section("Recent intention notes") {
+            if state.notes.isEmpty { Text("Optional notes can be added before a sit.").foregroundStyle(.secondary) }
+            ForEach(state.notes) { note in
+                VStack(alignment: .leading, spacing: 8) {
+                    if let intention = state.intentions.first(where: { $0.id == note.intentionId }) { Text(intention.title).font(.caption).foregroundStyle(.secondary) }
+                    Text(note.body)
+                }
+            }
+        }
+    }
+
 }
 
 private struct IntentionReminderForm: View {
