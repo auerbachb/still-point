@@ -33,6 +33,7 @@ QA owner: iOS QA DRI
 | Network offline handling | ✅ Pass | API errors surface user-readable messaging for critical paths. |
 | Light/dark appearance sanity | ✅ Pass | Core screens remain legible and themed correctly. |
 | **Background-audio regression (#433)** | ⬜ | Timer tick/chime stays audible while backgrounded; resume does not crash. `UIBackgroundModes: [audio]` in `ios/project.yml`; `.playback`/interruption handling in `StillPointShared/AudioEngine.swift` (includes `#262` crash-avoidance guard). |
+| **Keep sounds playing when locked (#722)** | ⬜ | Real device only. Settings > SESSION > "Keep sounds playing when locked" (default off, `BackgroundTickPrefs`). Off: lock the phone mid-sit, the tick/chimes stop and resume on unlock. On: lock mid-sit, tick, interval chimes and completion sound keep playing; unlock, no crash. Toggle during a running sit applies on the next background. |
 
 ## 3) Release metadata + submission readiness
 

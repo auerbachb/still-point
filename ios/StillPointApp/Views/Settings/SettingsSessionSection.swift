@@ -27,6 +27,8 @@ struct SettingsSessionSection: View {
     @Binding var ambientSoundEnabled: Bool
     @Binding var isUpdatingAmbientSound: Bool
 
+    /// #722: device-local, so it binds to the store directly rather than the account.
+    @State private var keepTickingWhileLocked = BackgroundTickPrefs.keepTickingWhileLocked()
     @State private var showAttentionUnsupportedAlert = false
     @State private var showAttentionPermissionDeniedAlert = false
     @State private var showAmbientSoundPermissionDeniedAlert = false
@@ -77,6 +79,22 @@ struct SettingsSessionSection: View {
             }
             .tint(SPColor.green)
             .accessibilityIdentifier("settings.keepScreenAwakeDuringSessionToggle")
+
+            Toggle(isOn: $keepTickingWhileLocked) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep sounds playing when locked")
+                        .font(SPFont.mono(13))
+                        .foregroundStyle(Color(SPColor.fg))
+                    Text("Off by default: sounds pause when the screen locks. Turn on to keep the tick, chimes and completion sound going with the screen off.")
+                        .font(SPFont.serif(13, weight: .light))
+                        .foregroundStyle(Color(SPColor.fg4))
+                }
+            }
+            .tint(SPColor.green)
+            .accessibilityIdentifier("settings.keepTickingWhileLockedToggle")
+            .onChange(of: keepTickingWhileLocked) { _, newValue in
+                BackgroundTickPrefs.setKeepTickingWhileLocked(newValue)
+            }
 
             Toggle(isOn: $sessionIntroEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
