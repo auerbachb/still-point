@@ -15,7 +15,7 @@ jobs:
   pr-e2e-smoke:
     name: pr-e2e-smoke (advisory)
     runs-on: ubuntu-24.04  # #1181: Playwright has no chromium build for ubuntu 26.04 (ubuntu-latest)
-    timeout-minutes: 15
+    timeout-minutes: 20  # #1253: raised from 15 so the 2x7-minute install guard fits under the job limit
     continue-on-error: true
     env:
       E2E_BASE_URL: http://127.0.0.1:3000
@@ -39,7 +39,19 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        # Each attempt is capped at 7 minutes; a hung or failed install is retried once (#1253).
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=30s 7m npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Playwright browser install attempt ${attempt} failed or exceeded 7 minutes"
+            if [ "$attempt" -lt 2 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Playwright browser install failed after 2 attempts"
+          exit 1
 
       - name: Run web smoke lane (advisory)
         run: npm run e2e:web:smoke

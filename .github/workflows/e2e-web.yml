@@ -82,7 +82,19 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        # Each attempt is capped at 7 minutes; a hung or failed install is retried once (#1253).
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=30s 7m npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Playwright browser install attempt ${attempt} failed or exceeded 7 minutes"
+            if [ "$attempt" -lt 2 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Playwright browser install failed after 2 attempts"
+          exit 1
 
       - name: Run web smoke lane
         run: npm run e2e:web:smoke
@@ -127,7 +139,19 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        # Each attempt is capped at 7 minutes; a hung or failed install is retried once (#1253).
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=30s 7m npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Playwright browser install attempt ${attempt} failed or exceeded 7 minutes"
+            if [ "$attempt" -lt 2 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Playwright browser install failed after 2 attempts"
+          exit 1
 
       - name: Run web critical lane
         run: npm run e2e:web:critical
@@ -201,7 +225,19 @@ jobs:
 
       - name: Install Playwright browsers
         if: steps.authdb.outputs.configured == 'true'
-        run: npx playwright install --with-deps chromium
+        # Each attempt is capped at 7 minutes; a hung or failed install is retried once (#1253).
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=30s 7m npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Playwright browser install attempt ${attempt} failed or exceeded 7 minutes"
+            if [ "$attempt" -lt 2 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Playwright browser install failed after 2 attempts"
+          exit 1
 
       - name: Run auth DB integration lane
         if: steps.authdb.outputs.configured == 'true'
