@@ -105,7 +105,7 @@ extension WidgetDataStore {
     }
 
     /// The last `n` local-day strings, oldest → newest, ending on `now`'s day.
-    public static func localDayStrings(lastN n: Int, endingAt now: Date = Date(), calendar: Calendar = .current) -> [String] {
+    public static func localDayStrings(lastN n: Int, endingAt now: Date = BusinessClock.now, calendar: Calendar = .current) -> [String] {
         guard n > 0 else { return [] }
         let start = calendar.startOfDay(for: now)
         return (0..<n).reversed().compactMap { offset in

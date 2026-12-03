@@ -91,4 +91,22 @@ extension AppViewModel {
         manager.hideDistractionHyperfocusControls = false
         return manager
     }
+
+    /// Set once the launch's invite link has been handed to the real URL path.
+    @MainActor private static var uiTestBuddyInviteDelivered = false
+
+    /// #1204: hands `SP_UI_TEST_BUDDY_INVITE_URL` to `handleIncomingURL` once per
+    /// launch, the path a tapped link takes. Signed out, in a session, or before the
+    /// account loads, the pending-link rules hold it exactly as they hold a real link.
+    @MainActor
+    func deliverUITestBuddyInviteOnce(
+        env: [String: String] = ProcessInfo.processInfo.environment
+    ) {
+        guard Self.flag(SeedKey.uiTestMode, in: env),
+              !Self.uiTestBuddyInviteDelivered,
+              let raw = env["SP_UI_TEST_BUDDY_INVITE_URL"],
+              let url = URL(string: raw) else { return }
+        Self.uiTestBuddyInviteDelivered = true
+        handleIncomingURL(url)
+    }
 }

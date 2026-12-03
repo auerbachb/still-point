@@ -435,11 +435,17 @@ public actor APIClient {
     // MARK: - Buddy Sessions
 
     public func createBuddySession() async throws -> BuddySessionCreatedDTO {
+        if uiTestAPIStore != nil {
+            throw UITestAPIStore.unavailableBuddyEndpoint("createBuddySession")
+        }
         let response: CreateBuddySessionResponse = try await post("/api/buddy/sessions", body: Optional<String>.none)
         return response.session
     }
 
     public func joinBuddySession(token: String) async throws -> String {
+        if let uiTestAPIStore {
+            return try await uiTestAPIStore.joinBuddySession(token: token)
+        }
         let response: JoinBuddySessionResponse = try await post(
             "/api/buddy/sessions/join",
             body: JoinBuddySessionRequest(token: token)
@@ -448,11 +454,17 @@ public actor APIClient {
     }
 
     public func getBuddySnapshot(sessionId: String) async throws -> BuddySnapshotDTO {
+        if let uiTestAPIStore {
+            return try await uiTestAPIStore.getBuddySnapshot(sessionId: sessionId)
+        }
         let response: BuddySnapshotResponse = try await get("/api/buddy/sessions/\(sessionId)")
         return response.snapshot
     }
 
     public func getBuddyMeetingToken(sessionId: String) async throws -> String {
+        if uiTestAPIStore != nil {
+            throw UITestAPIStore.unavailableBuddyEndpoint("getBuddyMeetingToken")
+        }
         let response: BuddyMeetingTokenResponse = try await post(
             "/api/buddy/sessions/\(sessionId)/meeting-token",
             body: Optional<String>.none
@@ -461,6 +473,9 @@ public actor APIClient {
     }
 
     public func setBuddyReady(sessionId: String, ready: Bool) async throws {
+        if let uiTestAPIStore {
+            return try await uiTestAPIStore.setBuddyReady(sessionId: sessionId, ready: ready)
+        }
         _ = try await patch(
             "/api/buddy/sessions/\(sessionId)/ready",
             body: SetBuddyReadyRequest(ready: ready)
@@ -468,6 +483,9 @@ public actor APIClient {
     }
 
     public func startBuddySession(sessionId: String) async throws {
+        if uiTestAPIStore != nil {
+            throw UITestAPIStore.unavailableBuddyEndpoint("startBuddySession")
+        }
         _ = try await post(
             "/api/buddy/sessions/\(sessionId)/start",
             body: Optional<String>.none
@@ -475,6 +493,9 @@ public actor APIClient {
     }
 
     public func leaveBuddySession(sessionId: String) async throws {
+        if let uiTestAPIStore {
+            return try await uiTestAPIStore.leaveBuddySession(sessionId: sessionId)
+        }
         _ = try await post(
             "/api/buddy/sessions/\(sessionId)/leave",
             body: Optional<String>.none
@@ -482,6 +503,9 @@ public actor APIClient {
     }
 
     public func cancelBuddySession(sessionId: String) async throws {
+        if let uiTestAPIStore {
+            return try await uiTestAPIStore.cancelBuddySession(sessionId: sessionId)
+        }
         _ = try await post(
             "/api/buddy/sessions/\(sessionId)/cancel",
             body: Optional<String>.none
@@ -492,6 +516,9 @@ public actor APIClient {
         sessionId: String,
         request: RecordBuddyPersonalSessionRequest
     ) async throws -> SessionDTO {
+        if uiTestAPIStore != nil {
+            throw UITestAPIStore.unavailableBuddyEndpoint("recordBuddyPersonalSession")
+        }
         let response: RecordBuddyPersonalSessionResponse = try await post(
             "/api/buddy/sessions/\(sessionId)/record-personal-session",
             body: request
@@ -506,7 +533,10 @@ public actor APIClient {
         limit: Int? = nil,
         offset: Int? = nil
     ) async throws -> BuddyCalendarListResponse {
-        try await get(buddyCalendarPath("/api/buddy/sessions/calendar", from: from, to: to, limit: limit, offset: offset))
+        if uiTestAPIStore != nil {
+            throw UITestAPIStore.unavailableBuddyEndpoint("getBuddyCalendar")
+        }
+        return try await get(buddyCalendarPath("/api/buddy/sessions/calendar", from: from, to: to, limit: limit, offset: offset))
     }
 
     /// Per-buddy shared calendar (`GET /api/buddy/sessions/calendar/{buddyId}`).
@@ -517,7 +547,10 @@ public actor APIClient {
         limit: Int? = nil,
         offset: Int? = nil
     ) async throws -> BuddyCalendarListResponse {
-        try await get(
+        if uiTestAPIStore != nil {
+            throw UITestAPIStore.unavailableBuddyEndpoint("getBuddyCalendarForBuddy")
+        }
+        return try await get(
             buddyCalendarPath(
                 "/api/buddy/sessions/calendar/\(buddyId)",
                 from: from,

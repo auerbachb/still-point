@@ -26,8 +26,8 @@ public enum UITestSettingsRequests {
 /// its own `clearLocalSessionArtifacts()`, and `resetStore` lets the client
 /// clear those artifacts during init.
 actor UITestAPIStore {
-    private let config: UITestConfig
-    private var store: UITestStore
+    let config: UITestConfig
+    var store: UITestStore
     private var notificationPreferences: NotificationPreferencesDTO
     private let defaultsKey: String
     /// #887: set when the scene goes to the background with a hold configured, and
@@ -36,6 +36,8 @@ actor UITestAPIStore {
     /// #887: Settings requests received since launch. In memory only, so each launch
     /// counts from zero.
     private var settingsRequestCount = 0
+    /// #1204: the fake buddy session (`UITestAPIStore+Buddy.swift`). In memory only.
+    var buddy = UITestBuddyState()
     /// #957: set by the first `getSessions` call under `SP_UI_TEST_FORCE_SESSIONS_FAILURE=once`,
     /// which is the one that fails. In memory only, so each launch fails its first
     /// History load again.
@@ -776,7 +778,7 @@ actor UITestAPIStore {
         guard SessionCalendar.isValidSessionCalendarDate(request.reasonDate) else {
             throw validationError("reasonDate must be YYYY-MM-DD")
         }
-        let maxAllowedDate = WidgetDataStore.localDayString(Date())
+        let maxAllowedDate = WidgetDataStore.localDayString(BusinessClock.now)
         guard request.reasonDate <= maxAllowedDate else {
             throw validationError("reasonDate cannot be in the future")
         }
@@ -826,7 +828,7 @@ actor UITestAPIStore {
         APIError(status: 503, message: "Failed to load sessions. Check your connection.")
     }
 
-    private static var sessionNotFound: APIError {
+    static var sessionNotFound: APIError {
         APIError(status: 404, message: "Session not found")
     }
 
@@ -848,7 +850,7 @@ actor UITestAPIStore {
         }
     }
 
-    private func ensureAuthenticated() throws {
+    func ensureAuthenticated() throws {
         guard store.isAuthenticated else {
             throw APIError(status: 401, message: "Please log in", code: "UNAUTHORIZED")
         }
@@ -860,7 +862,7 @@ actor UITestAPIStore {
 
     /// The current time as an ISO 8601 timestamp, as the server stamps rows.
     private static func nowTimestamp() -> String {
-        ISO8601DateFormatter().string(from: Date())
+        ISO8601DateFormatter().string(from: BusinessClock.now)
     }
 }
 

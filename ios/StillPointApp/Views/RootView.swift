@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// #887: UI-test mode only. Settings requests `UITestAPIStore` has received.
     @State private var uiTestSettingsRequestCount = 0
+    @State private var uiTestBuddyJoinCount = 0
 
     private enum Constants {
         static let routeAnimationDuration: Double = 0.3
@@ -17,6 +18,8 @@ struct RootView: View {
         static let truthyEnvironmentValues: Set<String> = ["1", "true", "yes", "on"]
         static let currentViewIdentifierPrefix = "root.currentView."
         static let settingsRequestCountIdentifier = "uiTest.settingsRequestCount"
+        static let buddyJoinCountIdentifier = "uiTest.buddyJoinCount"
+        static let creditedDayIdentifier = "uiTest.creditedDay"
     }
 
     var body: some View {
@@ -51,12 +54,19 @@ struct RootView: View {
             // Each post carries the running total, so the largest one seen is the count.
             uiTestSettingsRequestCount = max(uiTestSettingsRequestCount, count)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UITestBuddyJoinRequests.didRecord)) { note in
+            guard let count = note.userInfo?[UITestBuddyJoinRequests.countKey] as? Int else { return }
+            uiTestBuddyJoinCount = max(uiTestBuddyJoinCount, count)
+        }
         .animation(.easeInOut(duration: Constants.routeAnimationDuration), value: appVM.currentView)
         .animation(.easeInOut(duration: Constants.loadingAnimationDuration), value: appVM.showsLoadingOverlay)
         .onAppear {
             syncIdleTimerForeground(scenePhase)
         }
         .task {
+            // #1204: a UI-test invite link arrives once, ahead of the auth check, like
+            // a link that opened the app. Signed out, the real path holds it.
+            appVM.deliverUITestBuddyInviteOnce()
             reachability.ownerUserIdProvider = { appVM.currentUser?.id }
             reachability.onSynced = { appVM.refreshUserAfterSync() }
             await checkAuthAndFlushOfflineQueue()
@@ -238,6 +248,23 @@ struct RootView: View {
         AccessibilityMarkerView(
             identifier: Constants.settingsRequestCountIdentifier,
             value: String(uiTestSettingsRequestCount)
+        )
+        .uiTestMarkerFrame()
+
+        // #1204: how many buddy joins the fake received, so a UI test can check that
+        // a retry or a spent invite did or did not post again.
+        AccessibilityMarkerView(
+            identifier: Constants.buddyJoinCountIdentifier,
+            value: String(uiTestBuddyJoinCount)
+        )
+        .uiTestMarkerFrame()
+
+        // #1204: the practice day a sit would be stored on right now, read from the
+        // business clock. Shown only once the account has loaded, so a test reads it
+        // after the state it depends on has settled.
+        AccessibilityMarkerView(
+            identifier: Constants.creditedDayIdentifier,
+            value: appVM.currentUser == nil ? "unsettled" : appVM.creditedSessionDate()
         )
         .uiTestMarkerFrame()
     }

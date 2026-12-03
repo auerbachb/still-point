@@ -28,7 +28,7 @@ extension UITestStore {
         dualTrack: UITestDualTrackSeed,
         recoveryRamp: Bool,
         focusHistory: Bool,
-        now: Date = Date()
+        now: Date = BusinessClock.now
     ) -> UITestStore {
         // The practice day the app requests at `now`. Before 6:00 an unfinished
         // previous day stays open, so the seed is stamped against that day. The

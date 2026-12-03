@@ -14,13 +14,13 @@ extension AppViewModel {
     }
 
     /// Practice day a new sit is stored on, and the `?date=` sent to `/api/auth/me`.
-    func creditedSessionDate(now: Date = Date()) -> String {
+    func creditedSessionDate(now: Date = BusinessClock.now) -> String {
         practiceDay.creditedSessionDate(now: now, dualTrack: dualTrackEnabled)
     }
 
     /// Instant `makeSnapshot` should treat as "now" so flags fold into the credited day.
     /// The rule is shared with the background refresh (`WidgetDataStore.practiceInstant`).
-    func creditedPracticeInstant(now: Date = Date()) -> Date {
+    func creditedPracticeInstant(now: Date = BusinessClock.now) -> Date {
         practiceDay.creditedPracticeInstant(now: now, dualTrack: dualTrackEnabled)
     }
 
@@ -28,7 +28,7 @@ extension AppViewModel {
     /// they describe, and re-stamp them onto the current day. Called before the
     /// flags are written and before they are read; see
     /// `PracticeDayState.rollOverIfNeeded(now:dualTrack:calendar:)` for why.
-    func rollOverDoneTodayFlagsIfNeeded(now: Date = Date()) {
+    func rollOverDoneTodayFlagsIfNeeded(now: Date = BusinessClock.now) {
         practiceDay.rollOverIfNeeded(now: now, dualTrack: dualTrackEnabled)
     }
 }

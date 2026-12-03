@@ -33,6 +33,9 @@ struct StillPointApp: App {
     private static let diagLog = Logger(subsystem: "com.brettonauerbach.stillpoint", category: "e2e-diag")
 
     init() {
+        // #1204: apply the UI-test time-zone override before any local day is read.
+        // A no-op outside UI-test mode.
+        BusinessClock.configureForProcess()
         // Wipe SwiftData persistent files BEFORE `.modelContainer(...)` below
         // opens the SQLite database. Doing this from `APIClient.init` was too
         // late: the model container opens during `WindowGroup` scene
