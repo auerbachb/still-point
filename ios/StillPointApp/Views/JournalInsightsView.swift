@@ -135,7 +135,7 @@ private struct JournalInsightsView: View {
         ForEach(Array(result.insight.themes.enumerated()), id: \.offset) { index, theme in
             Section {
                 Text(verbatim: theme.observation)
-                DisclosureGroup("Source \(theme.noteRefs.count == 1 ? "note" : "notes") \(theme.noteRefs.map(String.init).joined(separator: ", "))") {
+                DisclosureGroup("Source \(theme.noteRefs.count == 1 ? "note" : "notes") \(theme.noteRefs.map { String($0) }.joined(separator: ", "))") {
                     ForEach(theme.noteRefs, id: \.self) { ref in
                         if ref >= 1 && ref <= model.resultNotes.count {
                             Text(verbatim: "\(ref). \(model.resultNotes[ref - 1].text)")

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum JournalAIProvider: String, Codable, Sendable { case gemini, openai }
+public enum JournalAIProvider: String, Codable, Equatable, Sendable { case gemini, openai }
 
 public struct JournalInsightStatusDTO: Codable, Sendable {
     public let configured: Bool
