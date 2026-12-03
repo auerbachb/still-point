@@ -180,12 +180,27 @@ public enum SessionControlLayout {
         return min(preferredSideColumnWidth, max(half, minimum))
     }
 
+    /// Largest share of the window the countdown area may reserve for itself.
+    public static let maximumTimerBandFraction: Double = 0.55
+
+    /// #1255: the room the portrait timer area keeps. Its content (countdown,
+    /// progress bar, block grid with the "FINAL MINUTE" divider and label) is
+    /// measured; reserving only the fixed floor cut that content off at the
+    /// divider. Never below `minimumTimerBand`, never above the fraction of the
+    /// window that still leaves the controls a usable viewport. Unmeasured
+    /// content (0) keeps the floor.
+    public static func reservedTimerBand(windowHeight: Double, contentHeight: Double) -> Double {
+        let ceiling = max(minimumTimerBand, windowHeight * maximumTimerBandFraction)
+        return min(ceiling, max(minimumTimerBand, contentHeight))
+    }
+
     public static func secondaryChromeScrolls(
         windowHeight: Double,
         secondaryHeight: Double,
-        pinnedHeight: Double
+        pinnedHeight: Double,
+        band: Double = minimumTimerBand
     ) -> Bool {
-        windowHeight - secondaryHeight - pinnedHeight < minimumTimerBand
+        windowHeight - secondaryHeight - pinnedHeight < band
     }
 
     public static func timerBand(
@@ -201,10 +216,11 @@ public enum SessionControlLayout {
     public static func visibleBottomChromeHeight(
         windowHeight: Double,
         secondaryHeight: Double,
-        pinnedHeight: Double
+        pinnedHeight: Double,
+        band: Double = minimumTimerBand
     ) -> Double {
         let full = max(0, secondaryHeight) + max(0, pinnedHeight)
-        let visibleLimit = max(0, windowHeight - minimumTimerBand)
+        let visibleLimit = max(0, windowHeight - band)
         return min(full, visibleLimit)
     }
 
@@ -218,12 +234,14 @@ public enum SessionControlLayout {
         secondaryHeight: Double,
         pinnedHeight: Double,
         cardHeight: Double,
-        gap: Double
+        gap: Double,
+        band: Double = minimumTimerBand
     ) -> Double {
         let aboveChrome = visibleBottomChromeHeight(
             windowHeight: windowHeight,
             secondaryHeight: secondaryHeight,
-            pinnedHeight: pinnedHeight
+            pinnedHeight: pinnedHeight,
+            band: band
         ) + gap
         let roomForCard = max(gap, windowHeight - max(0, cardHeight))
         return min(aboveChrome, roomForCard)

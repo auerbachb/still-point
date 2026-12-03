@@ -149,6 +149,23 @@ struct SessionControlLayoutTests {
         ) == SessionControlLayout.minimumTimerBand)
     }
 
+    /// #1255: the timer area reserves its measured content, so the "FINAL
+    /// MINUTE" divider and label are not cut off; it stays within the floor and
+    /// the window fraction, and unmeasured content keeps the floor.
+    @Test func testReservedTimerBandFollowsMeasuredContentWithinBounds() {
+        let floor = SessionControlLayout.minimumTimerBand
+        #expect(SessionControlLayout.reservedTimerBand(windowHeight: 800, contentHeight: 0) == floor)
+        #expect(SessionControlLayout.reservedTimerBand(windowHeight: 800, contentHeight: 120) == floor)
+        #expect(SessionControlLayout.reservedTimerBand(windowHeight: 800, contentHeight: 400) == 400)
+        #expect(SessionControlLayout.reservedTimerBand(windowHeight: 800, contentHeight: 900) == 800 * SessionControlLayout.maximumTimerBandFraction)
+        #expect(SessionControlLayout.reservedTimerBand(windowHeight: 200, contentHeight: 900) == floor)
+    }
+
+    @Test func testALargerBandMakesTheSecondaryControlsScrollSooner() {
+        #expect(!SessionControlLayout.secondaryChromeScrolls(windowHeight: 800, secondaryHeight: 380, pinnedHeight: 110))
+        #expect(SessionControlLayout.secondaryChromeScrolls(windowHeight: 800, secondaryHeight: 380, pinnedHeight: 110, band: 400))
+    }
+
     /// The capture card used to pad by the full measured stack. On a short
     /// portrait window that stack scrolls, so the extra inset lifted the card
     /// off the top. A tall window is unchanged: the inset is still the stack.
