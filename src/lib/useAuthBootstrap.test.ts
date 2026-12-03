@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Session, User } from "./api";
 import { loadCachedUser, saveCachedUser } from "./cachedUser";
-import { hasPendingLogout, markPendingLogout } from "./pendingLogout";
+import { clearPendingLogout, hasPendingLogout, markPendingLogout } from "./pendingLogout";
 import { rememberStandardSit } from "./practiceDaySits";
 import type { PracticeDaySit } from "./sessionCalendar";
 import { useAuthBootstrap } from "./useAuthBootstrap";
@@ -146,6 +146,8 @@ async function renderAuth({ isOnline = true }: { isOnline?: boolean } = {}) {
 
 beforeEach(() => {
   installMemoryStorage();
+  sessionStorage.clear();
+  clearPendingLogout();
   setVisibility("visible");
   vi.stubGlobal("fetch", fetchMock);
   // Midday, so the bootstrap skips the before-6:00 session read unless a test

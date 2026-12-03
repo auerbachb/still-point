@@ -12,30 +12,45 @@
  */
 const STORAGE_KEY = "stillpoint_pending_logout_v1";
 
-export function hasPendingLogout(): boolean {
-  if (typeof window === "undefined") return false;
+// Marker copies, tried in order: localStorage (survives restarts), sessionStorage
+// (survives reloads when localStorage is full or blocked), and a module flag
+// (survives a bootstrap retry in this tab when no storage works at all).
+let memoryMarker = false;
+
+function readStore(store: () => Storage): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "1";
+    return store().getItem(STORAGE_KEY) === "1";
   } catch {
     return false;
   }
 }
 
+export function hasPendingLogout(): boolean {
+  if (typeof window === "undefined") return false;
+  return memoryMarker || readStore(() => localStorage) || readStore(() => sessionStorage);
+}
+
 export function markPendingLogout(): void {
   if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, "1");
-  } catch {
-    // Best-effort: a blocked quota only loses the retry, never the local sign-out.
+  memoryMarker = true;
+  for (const store of [() => localStorage, () => sessionStorage]) {
+    try {
+      store().setItem(STORAGE_KEY, "1");
+    } catch {
+      // Best-effort per store; the in-memory flag above still holds for this tab.
+    }
   }
 }
 
 export function clearPendingLogout(): void {
   if (typeof window === "undefined") return;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Best-effort, as above.
+  memoryMarker = false;
+  for (const store of [() => localStorage, () => sessionStorage]) {
+    try {
+      store().removeItem(STORAGE_KEY);
+    } catch {
+      // Best-effort, as above.
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  clearPendingLogout,
   hasPendingLogout,
   markPendingLogout,
   sendServerLogout,
@@ -10,7 +11,9 @@ import {
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  clearPendingLogout();
   localStorage.clear();
+  sessionStorage.clear();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -63,5 +66,15 @@ describe("pendingLogout (#1247)", () => {
     await gate;
     expect(settled).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("the owed logout is still remembered when localStorage writes fail", () => {
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new DOMException("quota", "QuotaExceededError");
+    });
+    markPendingLogout();
+    expect(hasPendingLogout()).toBe(true);
+    expect(sessionStorage.getItem("stillpoint_pending_logout_v1")).toBe("1");
+    spy.mockRestore();
   });
 });
