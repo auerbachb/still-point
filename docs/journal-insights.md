@@ -73,7 +73,8 @@ The native Journal uses the same consent, source-reference and quota API. Its
 reflection sheet clears selection/consent on opening, requires fresh consent
 for each request, and drops output on closing, tab changes or account changes.
 The client checks the shared credential owner before sending and after receiving
-responses. Journal reads use that same owner guard; the tab is keyed to the
+responses, verifying an unknown credential owner through `/me` first. Journal
+reads use that same owner guard; the tab is keyed to the
 identity generation so old loaded or pending notes cannot carry into a newly
 adopted account. Private note reads also carry `Cache-Control: no-store`.
 

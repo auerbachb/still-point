@@ -508,6 +508,10 @@ public actor APIClient {
             }
             return try JSONDecoder().decode(T.self, from: data)
         }
+        // An offline cached identity can precede the first successful /me.
+        // Verify the credentials rather than trusting that cached account ID.
+        if CredentialOwner.shared.snapshot.accountId == nil { _ = try await me() }
+        try Task.checkCancellation()
         let owner = CredentialOwner.shared.snapshot
         guard owner.accountId == ownerId else { throw CancellationError() }
         var request = makeRequest(method: method, path: path)
