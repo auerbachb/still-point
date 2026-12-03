@@ -4,6 +4,7 @@ import StillPointShared
 struct IntentionStartView: View {
     let appVM: AppViewModel
     let request: IntentionStartRequest
+    @FocusState private var noteFocused: Bool
     @State private var selected: IntentionDTO?
     @State private var useNoteInReminders = false
     @State private var note = ""
@@ -23,7 +24,7 @@ struct IntentionStartView: View {
                                 .accessibilityAddTraits(.isHeader)
                             Text(selected.details.isEmpty ? "Take a moment to remember why this practice matters to you." : selected.details)
                             Text("Add an intention note (optional)").font(.headline)
-                            TextEditor(text: $note).frame(minHeight: 120)
+                            TextEditor(text: $note).focused($noteFocused).frame(minHeight: 120)
                                 .padding(8).overlay(RoundedRectangle(cornerRadius: 8).stroke(SPColor.border1))
                                 .accessibilityIdentifier("intentionStart.note")
                                 .disabled(saving)
@@ -49,9 +50,17 @@ struct IntentionStartView: View {
             }
             .stillPointBackground()
             .navigationTitle("Before your sit")
-            .toolbar { ToolbarItem(placement: .cancellationAction) {
-                Button("Back") { appVM.intentionStartRequest = nil }.disabled(saving)
-            } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Back") { appVM.intentionStartRequest = nil }.disabled(saving)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Hide keyboard") { noteFocused = false }
+                        .accessibilityIdentifier("intentionStart.hideKeyboard")
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
             .interactiveDismissDisabled(saving)
             .task { await load() }
         }

@@ -4,6 +4,8 @@ import StillPointShared
 struct IntentionsView: View {
     let appVM: AppViewModel
     @State private var model: IntentionsViewModel
+    private enum Field: Hashable { case title, details }
+    @FocusState private var focusedField: Field?
     @State private var editingId: String?
     @State private var title = ""
     @State private var details = ""
@@ -34,7 +36,18 @@ struct IntentionsView: View {
                 else { Button("Retry loading intentions") { Task { await model.load() } } }
             }
             .navigationTitle("Intentions")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.disabled(model.busy) } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.disabled(model.busy)
+                        .accessibilityIdentifier("intentions.close")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Hide keyboard") { focusedField = nil }
+                        .accessibilityIdentifier("intentions.hideKeyboard")
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
             .task { await model.load() }
             .onChange(of: appVM.authGeneration) { _, _ in dismiss() }
             .interactiveDismissDisabled(model.busy)
@@ -44,10 +57,12 @@ struct IntentionsView: View {
     private var editorSection: some View {
         Section(editingId == nil ? "Add an intention" : "Edit intention") {
             TextField("Intention title", text: $title, axis: .vertical)
-                .accessibilityIdentifier("intentions.title")
+                .focused($focusedField, equals: .title)
+            .accessibilityIdentifier("intentions.title")
             TextField("Why it matters to you (optional)", text: $details, axis: .vertical)
                 .lineLimit(3...8)
-                .accessibilityIdentifier("intentions.details")
+                .focused($focusedField, equals: .details)
+            .accessibilityIdentifier("intentions.details")
             Text("Title: \(title.utf16.count)/80 · Details: \(details.utf16.count)/2_000")
                 .font(.caption).foregroundStyle(.secondary)
             Button(editingId == nil ? "Save intention" : "Save changes") {
