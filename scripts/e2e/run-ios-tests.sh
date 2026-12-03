@@ -107,6 +107,8 @@ resolve_test_target() {
       echo "StillPointAppUITests/StillPointAppUITests/testIntentionsFailedNoteCanBeginWithoutSaving"
       echo "StillPointAppUITests/StillPointAppUITests/testHistoryAndSettingsNavigationSmoke"
       echo "StillPointAppUITests/StillPointAppUITests/testJournalAndBoardTabsReachable"
+      echo "StillPointAppUITests/StillPointAppUITests/testJournalReflectionRequiresConsentAndClearsOnClose"
+      echo "StillPointAppUITests/StillPointAppUITests/testJournalReflectionFailureRetainsSelectionAndRequiresFreshConsent"
       echo "StillPointAppUITests/StillPointAppUITests/testLaunchOfflineShowsUserVisibleMessage"
       echo "StillPointAppUITests/StillPointAppUITests/testLogoutReturnsToAuthScreen"
       echo "StillPointAppUITests/StillPointAppUITests/testPasswordResetEntryIsDiscoverable"

@@ -2,7 +2,13 @@ import SwiftUI
 import StillPointShared
 
 struct ThoughtJournalView: View {
-    @State private var vm = ThoughtJournalViewModel()
+    let appVM: AppViewModel
+    @State private var vm: ThoughtJournalViewModel
+
+    init(appVM: AppViewModel) {
+        self.appVM = appVM
+        _vm = State(initialValue: ThoughtJournalViewModel(appVM: appVM))
+    }
 
     var body: some View {
         // Compute the grouped collection once per render — it does a
@@ -21,6 +27,17 @@ struct ThoughtJournalView: View {
                     Text("\(vm.totalCount) thoughts captured")
                         .font(SPFont.mono(13))
                         .foregroundStyle(Color(SPColor.fg3))
+                }
+
+                JournalInsightsEntry(appVM: appVM, thoughts: vm.thoughts)
+
+                if let error = vm.errorMessage {
+                    VStack(spacing: SPSpacing.s2) {
+                        Text(error).foregroundStyle(SPColor.danger)
+                            .accessibilityIdentifier("journal.error")
+                        Button("Retry loading journal") { Task { await vm.load() } }
+                            .disabled(vm.isLoading)
+                    }
                 }
 
                 // Reflective prompt
@@ -71,7 +88,7 @@ struct ThoughtJournalView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                if groups.isEmpty && !vm.isLoading {
+                if groups.isEmpty && !vm.isLoading && vm.errorMessage == nil {
                     Text("No thoughts captured yet")
                         .font(SPFont.serifItalic(15))
                         .foregroundStyle(Color(SPColor.fg4))

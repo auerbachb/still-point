@@ -457,36 +457,36 @@ public actor APIClient {
     // MARK: - Personal intentions (#1219)
 
     public func getIntentions(ownerId: String) async throws -> IntentionStateDTO {
-        try await intentionRequest(method: "GET", path: "/api/intentions", ownerId: ownerId)
+        try await accountRequest(method: "GET", path: "/api/intentions", ownerId: ownerId)
     }
 
     public func getActiveIntention(ownerId: String) async throws -> ActiveIntentionDTO {
-        try await intentionRequest(method: "GET", path: "/api/intentions/active", ownerId: ownerId)
+        try await accountRequest(method: "GET", path: "/api/intentions/active", ownerId: ownerId)
     }
 
     public func saveIntention(id: String?, value: IntentionWrite, ownerId: String) async throws {
         let path = try intentionPath(id)
-        let _: IntentionWriteResponse = try await intentionRequest(method: id == nil ? "POST" : "PATCH", path: path, body: JSONEncoder().encode(value), ownerId: ownerId)
+        let _: IntentionWriteResponse = try await accountRequest(method: id == nil ? "POST" : "PATCH", path: path, body: JSONEncoder().encode(value), ownerId: ownerId)
     }
 
     public func archiveIntention(id: String, archived: Bool, ownerId: String) async throws {
-        let _: IntentionWriteResponse = try await intentionRequest(method: "PATCH", path: intentionPath(id), body: JSONEncoder().encode(["archived": archived]), ownerId: ownerId)
+        let _: IntentionWriteResponse = try await accountRequest(method: "PATCH", path: intentionPath(id), body: JSONEncoder().encode(["archived": archived]), ownerId: ownerId)
     }
 
     public func saveIntentionPreferences(_ prefs: IntentionPreferencesDTO, ownerId: String) async throws {
-        let _: IntentionPreferencesResponse = try await intentionRequest(method: "PUT", path: "/api/intentions/preferences", body: JSONEncoder().encode(prefs), ownerId: ownerId)
+        let _: IntentionPreferencesResponse = try await accountRequest(method: "PUT", path: "/api/intentions/preferences", body: JSONEncoder().encode(prefs), ownerId: ownerId)
     }
 
     public func saveIntentionNote(intentionId: String, body: String, ownerId: String) async throws {
-        let _: IntentionNoteResponse = try await intentionRequest(method: "POST", path: intentionPath(intentionId) + "/notes", body: JSONEncoder().encode(["body": body]), ownerId: ownerId)
+        let _: IntentionNoteResponse = try await accountRequest(method: "POST", path: intentionPath(intentionId) + "/notes", body: JSONEncoder().encode(["body": body]), ownerId: ownerId)
     }
 
     public func connectIntentionTelegram(ownerId: String) async throws -> TelegramIntentionLink {
-        try await intentionRequest(method: "POST", path: "/api/intentions/telegram", ownerId: ownerId)
+        try await accountRequest(method: "POST", path: "/api/intentions/telegram", ownerId: ownerId)
     }
 
     public func disconnectIntentionTelegram(ownerId: String) async throws {
-        let _: IntentionDisconnectResponse = try await intentionRequest(method: "DELETE", path: "/api/intentions/telegram", ownerId: ownerId)
+        let _: IntentionDisconnectResponse = try await accountRequest(method: "DELETE", path: "/api/intentions/telegram", ownerId: ownerId)
     }
 
     private func intentionPath(_ id: String?) throws -> String {
@@ -497,21 +497,47 @@ public actor APIClient {
 
     /// Guard both request construction and response delivery against a shared
     /// credential change, including a scene whose currentUser has not caught up.
-    private func intentionRequest<T: Decodable>(method: String, path: String, body: Data? = nil, ownerId: String) async throws -> T {
+    private func accountRequest<T: Decodable>(method: String, path: String, body: Data? = nil, ownerId: String) async throws -> T {
+        try Task.checkCancellation()
         if let uiTestAPIStore {
-            let data = try await uiTestAPIStore.intentionRequest(method: method, path: path, body: body, ownerId: ownerId)
+            let data: Data
+            if path.hasPrefix("/api/intentions") {
+                data = try await uiTestAPIStore.intentionRequest(method: method, path: path, body: body, ownerId: ownerId)
+            } else {
+                data = try await uiTestAPIStore.journalRequest(method: method, path: path, body: body, ownerId: ownerId)
+            }
             return try JSONDecoder().decode(T.self, from: data)
         }
         let owner = CredentialOwner.shared.snapshot
         guard owner.accountId == ownerId else { throw CancellationError() }
         var request = makeRequest(method: method, path: path)
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = 10
+        request.timeoutInterval = path == "/api/journal/insights" && method == "POST" ? 30 : 10
         request.httpBody = body
         guard CredentialOwner.shared.isCurrent(owner) else { throw CancellationError() }
         let (data, _) = try await executeRaw(request)
         guard CredentialOwner.shared.isCurrent(owner), !Task.isCancelled else { throw CancellationError() }
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    // MARK: - Owner-scoped journal reads and reflections (#112)
+
+    public func getJournalThoughts(ownerId: String) async throws -> [ThoughtDTO] {
+        let response: ThoughtsResponse = try await accountRequest(method: "GET", path: "/api/thoughts", ownerId: ownerId)
+        return response.thoughts
+    }
+
+    public func getJournalInsightStatus(ownerId: String) async throws -> JournalInsightStatusDTO {
+        try await accountRequest(method: "GET", path: "/api/journal/insights", ownerId: ownerId)
+    }
+
+    public func createJournalInsight(provider: JournalAIProvider, thoughtIds: [String], ownerId: String) async throws -> JournalInsightResponseDTO {
+        guard !thoughtIds.isEmpty, thoughtIds.count <= 30,
+              Set(thoughtIds.map { $0.lowercased() }).count == thoughtIds.count,
+              thoughtIds.allSatisfy({ UUID(uuidString: $0) != nil }) else {
+            throw APIError(status: 400, message: "Select 1–30 distinct journal notes")
+        }
+        return try await accountRequest(method: "POST", path: "/api/journal/insights", body: JSONEncoder().encode(JournalInsightConsentRequest(provider: provider, thoughtIds: thoughtIds)), ownerId: ownerId)
     }
 
     // MARK: - Failure reasons
