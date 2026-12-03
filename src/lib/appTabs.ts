@@ -7,13 +7,14 @@ export type Tab =
   | "board"
   | "friends"
   | "settings"
-  | "buddy";
+  | "buddy"
+  | "habits";
 
-// Tabs that appear in the persistent nav, in display order. `buddy` is reached
-// from the Progress screen rather than the nav, so it is intentionally omitted.
+// Tabs that appear in the persistent nav, in display order. Buddy and habits
+// are reached from Home instead, preserving the six-item mobile nav.
 export const NAV_TABS: readonly Tab[] = ["progress", "history", "journal", "board", "friends", "settings"];
 
-export const ALL_TABS: readonly Tab[] = [...NAV_TABS, "buddy"];
+export const ALL_TABS: readonly Tab[] = [...NAV_TABS, "buddy", "habits"];
 
 export const DEFAULT_TAB: Tab = "progress";
 
@@ -28,6 +29,7 @@ export const TAB_LABELS: Readonly<Record<Tab, string>> = {
   friends: "friends",
   settings: "settings",
   buddy: "buddy",
+  habits: "habits",
 };
 
 export function isTab(value: string | undefined): value is Tab {

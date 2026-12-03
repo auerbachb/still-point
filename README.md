@@ -16,6 +16,18 @@ Start at 60 seconds. Add 10 seconds each day. Track when your mind wanders. Revi
 
 Sessions over 2 minutes use minute-sized blocks with a final minute of 10-second blocks. A 60-second progress bar tracks within each minute.
 
+## Daily habits / new-tab page
+
+Open **Daily habits** from Home, or go directly to `/app/habits`. Add a named,
+colored habit and mark or unmark any of the last 35 calendar days. Changes are
+saved to the signed-in account; habit marks do not change meditation streaks,
+practice days, or session history. Archiving hides a habit and retains its marks.
+
+To use it as a Chrome new-tab screen, configure a new-tab URL extension to open
+`https://www.still-point.me/app/habits` and sign in on that origin. No extension
+or extra browser permissions are required by Still Point itself. The calendar
+uses local calendar dates, independently of the meditation 6am grace period.
+
 ## Stack
 
 | Layer | Tool |

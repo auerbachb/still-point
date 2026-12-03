@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import type { CalendarSyncResult, User } from "@/lib/api";
 import { AuthScreen } from "@/components/AuthScreen";
 import { HomeView } from "@/components/HomeView";
+import { HabitsView } from "@/components/HabitsView";
 import { SessionView } from "@/components/SessionView";
 import { BreathCountView } from "@/components/BreathCountView";
 import { FocusActivityView, unlockFocusCompletionAudio } from "@/components/FocusActivityView";
@@ -814,6 +815,7 @@ export default function StillPoint() {
           onQuickBegin={() => handleBegin("quick")}
           onBreath={() => setOverlay("breath")}
           onFocusGames={() => setOverlay("focusGames")}
+          onHabits={() => router.push(pathForTab("habits"))}
           focusActivityDay={user.focusActivityDay ?? 1}
           onFocusActivity={() => setOverlay("focusPicker")}
           focusActivityButtonRef={focusActivityButtonRef}
@@ -869,6 +871,7 @@ export default function StillPoint() {
       )}
 
       {!overlay && tab === "friends" && <FriendsView />}
+      {!overlay && tab === "habits" && <HabitsView key={user.id} />}
 
       {!overlay && tab === "settings" && (
         <SettingsView
