@@ -690,6 +690,7 @@ struct SessionView: View {
                     secondaryChrome
                 }
                 .frame(height: secondaryViewport)
+                .accessibilityIdentifier("session.controlsScrollArea")
             } else {
                 secondaryChrome
             }

@@ -103,7 +103,12 @@ final class DynamicTypeReflowUITests: XCTestCase {
             // Controls scroll, so bring each one into view, then it must be
             // tappable and inside the window width (no clipped or squeezed pill).
             for _ in 0..<8 where !button.isHittable {
-                app.swipeUp()
+                // Portrait has separate timer and control scroll views. A
+                // window-wide swipe can land in the timer on short phones.
+                let controls = app.scrollViews["session.controlsScrollArea"]
+                XCTAssertTrue(controls.exists, "AX5 controls should have their own scroll area")
+                controls.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+                    .press(forDuration: 0.05, thenDragTo: controls.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
             }
             XCTAssertTrue(button.isHittable, "\(identifier) should be tappable after scrolling")
             XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, identifier)
@@ -115,6 +120,17 @@ final class DynamicTypeReflowUITests: XCTestCase {
                 XCTAssertGreaterThan(button.frame.width, window.width * 0.8, "\(identifier) should span the width at AX5")
             }
         }
+        // Hittability alone does not prove the completion action works. Return
+        // to End Early after checking the lower controls and actually use it.
+        let endEarly = app.buttons["session.endEarlyButton"]
+        let controls = app.scrollViews["session.controlsScrollArea"]
+        for _ in 0..<8 where !endEarly.isHittable {
+            controls.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+                .press(forDuration: 0.05, thenDragTo: controls.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        }
+        XCTAssertTrue(endEarly.isHittable)
+        endEarly.tap()
+        waitForRoot("completion", in: app, timeout: 12, failureMessage: "End Early should open completion at AX5")
     }
     /// #1255: at default text size the "FINAL MINUTE" label sits fully inside
     /// the visible timer area, above the pinned controls, never cut by them.
