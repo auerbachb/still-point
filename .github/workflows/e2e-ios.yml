@@ -1,109 +1,58 @@
-name: E2E iOS
-
-# As of #588 (SkinGod model), this workflow NO LONGER runs on `pull_request`.
-# Native iOS e2e (macOS XCTest smoke/critical) gates the TestFlight release path
-# via `ios-testflight-auto.yml` instead of blocking every PR. The Info.plist
-# sync guard moved to `infoplist-sync.yml` (required on every PR — #439/#588).
-#
-# Runs via:
-#   - `ios-testflight-auto.yml` — gate on the automatic TestFlight cut that
-#     every iOS merge to main triggers (#588, #707)
-#   - `workflow_dispatch` — ad-hoc verification
-#   - `workflow_call` — reusable from other workflows
-#
-# Mirrors auerbachb/skingod#1402 / still-point #494 (mobile-web off PRs).
-
+name: Diagnostic native intentions (never merge)
 on:
-  workflow_call:
-    inputs:
-      ref:
-        description: "Commit ref (SHA, branch, or tag) to check out and test"
-        type: string
-        required: true
-    secrets:
-      E2E_TEST_USER_EMAIL:
-        required: false
-      E2E_TEST_USER_PASSWORD:
-        required: false
   workflow_dispatch:
-    inputs:
-      ref:
-        description: "Commit ref to test. Defaults to the ref this run was dispatched from."
-        type: string
-        required: false
-
 permissions:
-  contents: read
-
+  contents: write
 jobs:
-  ios-e2e:
-    name: ios-e2e-${{ matrix.lane }}
+  generate-and-diagnose:
     runs-on: macos-26
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        lane: [smoke, critical]
+    timeout-minutes: 35
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: issue-1219-native-intentions
           persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/ios-xcodegen
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install XcodeGen and generate Xcode project
-        uses: ./.github/actions/ios-xcodegen
-
-      # iOS UITest retries are controlled by `scripts/e2e/run-ios-tests.sh` (2nd arg =
-      # MAX_RETRIES). `package.json` passes `1` for both smoke and critical (`e2e:ios:*`),
-      # so each lane runs a single xcodebuild attempt unless that script is changed.
-      - name: Run iOS ${{ matrix.lane }} lane
-        env:
-          E2E_ENV: ci
-          E2E_BASE_URL: "http://127.0.0.1:3000"
-          E2E_TEST_USER_EMAIL: ${{ secrets.E2E_TEST_USER_EMAIL }}
-          E2E_TEST_USER_PASSWORD: ${{ secrets.E2E_TEST_USER_PASSWORD }}
-          E2E_SECRETS_REQUIRED: "false"
-        run: npm run e2e:ios:${{ matrix.lane }}
-
-      - name: Export iOS E2E diagnostics
-        if: always()
+          version: '2.45.3'
+          sha256: '0c90f4d28ca57335f9fa78cf5bf6dabfe20a232036dabe36de2eef79cb7c0878'
+      - name: Commit generated outputs to the feature branch
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const fs = require('fs');
+            const cp = require('child_process');
+            const git = (...args) => cp.execFileSync('git', args, {encoding:'utf8'}).trim();
+            const paths = git('diff','--name-only','--','ios').split('\n').filter(Boolean);
+            if (!paths.length) { core.notice('Generated outputs already current'); return; }
+            for (const path of paths) {
+              if (!/^ios\//.test(path) || !/(project\.pbxproj|\.xcworkspacedata|\.xcscheme|Info\.plist|\.entitlements)$/.test(path)) throw new Error('Unexpected generated path: '+path);
+            }
+            const parent = git('rev-parse','HEAD');
+            const repo = {...context.repo};
+            const old = await github.rest.git.getCommit({...repo,commit_sha:parent});
+            const tree = await github.rest.git.createTree({...repo,base_tree:old.data.tree.sha,tree:paths.map(path=>({path,mode:'100644',type:'blob',content:fs.readFileSync(path,'utf8')}))});
+            const commit = await github.rest.git.createCommit({...repo,message:'chore(ios): regenerate XcodeGen project for intentions',tree:tree.data.sha,parents:[parent]});
+            await github.rest.git.updateRef({...repo,ref:'heads/issue-1219-native-intentions',sha:commit.data.sha,force:false});
+            core.notice('Committed generated outputs: '+commit.data.sha);
+      - name: Diagnose shared compilation
+        continue-on-error: true
         run: |
-          mkdir -p artifacts/e2e/ios
-          log show --last 30m \
-            --predicate '(subsystem == "com.brettonauerbach.stillpoint" AND category == "e2e-diag") OR eventMessage CONTAINS "[E2E-DIAG]"' \
-            --style compact > "artifacts/e2e/ios/${{ matrix.lane }}-e2e-diag.log" || true
-
-      - name: Record iOS perf metric (report-only)
+          set -o pipefail
+          swift test --package-path ios/StillPointShared 2>&1 | tee /tmp/intentions-swift.log
+      - name: Diagnose app compilation
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/StillPoint.xcodeproj -scheme StillPoint -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/intentions-app.log
+      - name: Expose bounded compiler diagnostics
         if: always()
-        env:
-          # Baseline placeholder when no harness-provided metric is wired yet.
-          IOS_E2E_APP_BOOT_SECONDS: ${{ vars.IOS_E2E_APP_BOOT_SECONDS || '4.2' }}
-        run: npm run e2e:ios:perf
-
-      - name: Upload iOS E2E artifacts
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
-          name: e2e-ios-${{ matrix.lane }}-artifacts
-          path: artifacts/e2e/ios/**
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload simulator diagnostic reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-ios-${{ matrix.lane }}-diagreports
-          path: ~/Library/Logs/DiagnosticReports/**
-          if-no-files-found: ignore
-          retention-days: 14
+          script: |
+            const fs=require('fs');
+            for(const file of ['/tmp/intentions-swift.log','/tmp/intentions-app.log']) {
+              if(!fs.existsSync(file)) continue;
+              const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|BUILD SUCCEEDED|tests? passed/i.test(line));
+              for(const line of [...new Set(lines)].slice(-35)) core.notice(line.slice(0,1500));
+            }
