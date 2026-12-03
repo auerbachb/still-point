@@ -191,8 +191,15 @@ test.describe("#786 solo enable-local-audio alert", () => {
     await page.evaluate(() => {
       (window as unknown as { __audioUnlockable: boolean }).__audioUnlockable = true;
     });
-    await alert.getByRole("button", { name: "Enable local audio" }).click();
-    await expect(alert).toBeHidden();
+    // The app can resume the context on its own once it is unlockable (a cue
+    // firing, the context-resume hook), which clears the alert before the click
+    // lands. A bare click then waits its full timeout on a button that is gone,
+    // though the state under test was reached. Click only while the alert is up.
+    const enable = alert.getByRole("button", { name: "Enable local audio" });
+    await expect(async () => {
+      if (await alert.isVisible()) await enable.click({ timeout: 2_000 });
+      await expect(alert).toBeHidden({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __fakeAudioContext?: { state: string } }).__fakeAudioContext?.state))
       .toBe("running");
