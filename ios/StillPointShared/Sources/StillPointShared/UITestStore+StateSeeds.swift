@@ -105,7 +105,9 @@ extension UITestStore {
             secondTrackDay: isDual ? 2 : 1,
             recoveryTargetDay: recoveryRamp ? openDay : nil,
             recoveryCurrentStep: recoveryRamp ? 2 : nil,
-            recoveryTotalSteps: recoveryRamp ? 3 : nil
+            recoveryTotalSteps: recoveryRamp ? 3 : nil,
+            // The four seeded focus sits are days 1 to 4, so the next one is day 5.
+            focusActivityDay: focusHistory ? 5 : 1
         )
 
         return UITestStore(

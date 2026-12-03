@@ -40,7 +40,7 @@ Add a new knob as one row in the table that fits, naming the issue that added it
 | `SP_UI_TEST_FORCE_TOKEN_EXPIRED=1` | Simulate an expired token during the cold-start auth check. |
 | `SP_UI_TEST_FORCE_SESSIONS_FAILURE=1` | `getSessions` and `getTracksDoneToday` fail with a 503 on every call. |
 | `SP_UI_TEST_FORCE_SESSIONS_FAILURE=once` | #957: only the first `getSessions` call in the launch fails with a 503, so History's Retry can load; `getTracksDoneToday` does not fail in this mode. |
-| `SP_UI_TEST_FORCE_CREATE_SESSION_FAILURE=1` | #875: every `createSession` fails as a dead network does, so a completed sit stays pending sync. |
+| `SP_UI_TEST_FORCE_CREATE_SESSION_FAILURE=1` | #875: every `createSession` fails as a dead network does, so a completed sit stays pending sync. To reconnect, relaunch with this off, `SP_UI_TEST_RESET_STORE=0` and no account-state seed: the persisted fake backend and offline queue carry over and the launch flushes the queue (#1076 scenario 3). |
 | `SP_UI_TEST_FORCE_USERNAME_CONFLICT=1` | Simulate a username taken on Settings save. |
 
 ## Account state (#1199)
@@ -53,7 +53,7 @@ These replace the persisted store with a fixture in the named state, so the seed
 | `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` | As above with a completed Track One sit today, so only Track Two is due. Wins over `SP_UI_TEST_DUAL_TRACK`. |
 | `SP_UI_TEST_RECOVERY_RAMP=1` | Active recovery ramp (step 2 of 3) back to the open day: day 3, or day 56 with dual track. The last completed Track One sit is four days back, so it reads as a missed-day gap. |
 | `SP_UI_TEST_YESTERDAY_DONE=1` | #1204: single-track account (day 3) with completed Track One sits yesterday and the day before. Pair it with `SP_UI_TEST_NOW` to open at a known time of day. |
-| `SP_UI_TEST_FOCUS_HISTORY=1` | Four completed web-logged focus sessions over the last four days, numbered from focus day 1: reading, writing, one with no category, and a 15-minute listening one (#949). |
+| `SP_UI_TEST_FOCUS_HISTORY=1` | Four completed web-logged focus sessions over the last four days, numbered from focus day 1: reading, writing, one with no category, and a 15-minute listening one (#949). The user's focus day is 5, the next one due. |
 
 With `SP_UI_TEST_DUAL_TRACK=1` or `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` (exactly `1`), Home also shows the "Combine today's sits" action when the account is offered it (#1215). Every other UI-test launch still hides it, as before, so it cannot push the Begin buttons off screen in existing tests. No new flag: the seeds above are the switch.
 
