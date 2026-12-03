@@ -48,6 +48,7 @@ struct WatchBreathView: View {
                             .accessibilityIdentifier("watch.breath.elapsed")
                             .accessibilityLabel("Elapsed time")
                             .accessibilityValue(FocusActivity.spokenDuration(elapsed))
+                            .accessibilityAddTraits(.updatesFrequently)
                     }
 
                     Text(phaseLabel)
