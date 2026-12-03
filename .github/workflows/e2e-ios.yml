@@ -1,10 +1,16 @@
 name: Diagnostic native intentions (never merge)
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        type: string
+        default: logs
 permissions:
   contents: write
+  actions: read
 jobs:
   generate-and-diagnose:
+    if: github.event.inputs.mode != 'logs'
     runs-on: macos-26
     timeout-minutes: 35
     steps:
@@ -58,3 +64,21 @@ jobs:
               const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|passed|SUCCEEDED/i.test(line));
               core.notice(file + '\n' + [...new Set(lines)].slice(-20).join('\n').slice(-20000));
             }
+
+  read-prior-critical:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read completed critical failure log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run view 47218467596 --job 144654095575 --log-failed > /tmp/prior-critical.log
+          python3 - <<'PYLOG'
+          import re
+          from pathlib import Path
+          lines=Path('/tmp/prior-critical.log').read_text().splitlines()
+          selected=[line for line in lines if re.search(r'error:|Test Case.*failed|XCTAssert|Assertion|Test Suite.*failed',line)]
+          text='\n'.join(selected[-25:])[-40000:]
+          print('::notice::'+text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PYLOG
