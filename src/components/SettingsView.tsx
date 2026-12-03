@@ -228,8 +228,10 @@ export function SettingsView({
     saveHideDistractionHyperfocusControls(next);
   };
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+  // #1247: sign out locally first. `onLogout` (`useAuthBootstrap.signOut`)
+  // clears the identity and sends the server logout best-effort, so this works
+  // with no network and a double tap only repeats the same sign-out.
+  const handleLogout = () => {
     onLogout();
   };
 

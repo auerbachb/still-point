@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
+import { settlePendingLogoutBeforeRedirect } from "@/lib/pendingLogout";
 import { loadLastAuthProvider, saveLastAuthProvider, type AuthProvider } from "@/lib/lastAuthProvider";
 
 type AuthScreenProps = {
@@ -94,6 +95,10 @@ export function AuthScreen({ onLogin }: AuthScreenProps) {
 
     try {
       const endpoint = mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+      // An earlier logout still in flight (or owed) must land before the new
+      // login, or it could clear the new session's cookie. Offline it simply
+      // fails and the login below reports its own error.
+      await settlePendingLogoutBeforeRedirect();
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,7 +177,10 @@ export function AuthScreen({ onLogin }: AuthScreenProps) {
             const callbackUrl = `${window.location.pathname}${search ? `?${search}` : ""}`;
             // Auth.js v5: sign-in must use POST + CSRF via signIn() — a bare
             // GET to /api/auth/signin?provider=google is rejected.
-            void signIn("google", { callbackUrl });
+            void settlePendingLogoutBeforeRedirect().then((ok) => {
+              if (ok) void signIn("google", { callbackUrl });
+              else setError("You appear to be offline. Reconnect to sign in.");
+            });
           }}
           style={{
             background: "var(--surface-1)",
@@ -217,7 +225,10 @@ export function AuthScreen({ onLogin }: AuthScreenProps) {
             params.delete("error");
             const search = params.toString();
             const callbackUrl = `${window.location.pathname}${search ? `?${search}` : ""}`;
-            void signIn("apple", { callbackUrl });
+            void settlePendingLogoutBeforeRedirect().then((ok) => {
+              if (ok) void signIn("apple", { callbackUrl });
+              else setError("You appear to be offline. Reconnect to sign in.");
+            });
           }}
           style={{
             background: "#000000",

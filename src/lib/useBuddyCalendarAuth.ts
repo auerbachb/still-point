@@ -1,5 +1,6 @@
 "use client";
 
+import { settlePendingLogoutBeforeRedirect } from "@/lib/pendingLogout";
 import { useCallback, useEffect, useState } from "react";
 import type { User } from "@/lib/api";
 
@@ -21,6 +22,15 @@ export function useBuddyCalendarAuth() {
 
     async function checkAuth() {
       try {
+        // #1247: an offline sign-out leaves the server session standing; finish
+        // that logout before trusting the cookie, as the main bootstrap does.
+        if (!(await settlePendingLogoutBeforeRedirect())) {
+          if (cancelled) return;
+          setAuthError("Unable to verify your sign-in due to a connection issue. Please retry.");
+          setAuthChecked(true);
+          return;
+        }
+        if (cancelled) return;
         const res = await fetch("/api/auth/me");
         if (cancelled) return;
 
