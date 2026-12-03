@@ -64,8 +64,9 @@ public protocol SignOutTransport: Sendable {
 /// - One record is kept. A second sign-out replaces it: the device token belongs to
 ///   one account at a time on the server (registering it again moves it), so an
 ///   older account's unregister is moot once a newer account registered it.
-/// - A record is cleared on success and on a 4xx (the credentials are dead, 401, or
-///   the request can never succeed); it is kept on a network failure or 5xx.
+/// - A record is cleared on success and on a permanent 4xx (the credentials are dead,
+///   401, or the request can never succeed); it is kept on a network failure, 5xx,
+///   408 or 429.
 /// - Single flight: a retry that races a fresh sign-out re-runs once afterwards
 ///   instead of dropping the new record.
 public actor SignOutCoordinator {
@@ -127,7 +128,7 @@ public actor SignOutCoordinator {
                 do {
                     try await transport.unregisterDevice(owed)
                     discard(owed)
-                } catch let error as APIError where (400..<500).contains(error.status) {
+                } catch let error as APIError where Self.isPermanentFailure(error.status) {
                     discard(owed)
                 } catch {
                     // Offline or 5xx: the record stays for the next launch/foreground.
@@ -135,6 +136,12 @@ public actor SignOutCoordinator {
             }
         } while rerun
         if let endingSession { await sendLogout(endingSession) }
+    }
+
+    /// A 4xx means the credentials are dead or the request can never succeed, except
+    /// 408 and 429, which are transient and worth retrying.
+    private static func isPermanentFailure(_ status: Int) -> Bool {
+        (400..<500).contains(status) && status != 408 && status != 429
     }
 
     private func sendLogout(_ session: CapturedSession) async {

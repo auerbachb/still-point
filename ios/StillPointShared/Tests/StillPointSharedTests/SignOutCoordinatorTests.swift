@@ -102,6 +102,21 @@ struct SignOutCoordinatorTests {
         #expect(store.load() == nil)
     }
 
+    @Test func testTimeoutAndThrottleStatusesKeepTheRecord() async {
+        let store = MemoryStore(), transport = FakeTransport()
+        transport.unregisterResults = [
+            .failure(APIError(status: 408, message: "timeout")),
+            .failure(APIError(status: 429, message: "slow down")),
+        ]
+        let coordinator = SignOutCoordinator(store: store, transport: transport)
+        await coordinator.record(owed(sessionA))
+
+        await coordinator.drain()
+        #expect(store.load() != nil)
+        await coordinator.drain()
+        #expect(store.load() != nil)
+    }
+
     /// The retry uses the credentials captured at sign-out, whoever signed in since,
     /// and a new sign-out replaces the older record rather than mixing the two.
     @Test func testRetryNeverUsesAnotherAccountsCredentials() async {
