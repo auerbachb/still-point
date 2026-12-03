@@ -415,11 +415,18 @@ extension StillPointAppUITests {
             "The queued sit did not sync on reconnect"
         )
         XCTAssertEqual(doneBadges.count, 2, "Both tracks should read done today after the sync")
-        let dayNumbersAfter = homeDayNumbers(in: online)
-        XCTAssertEqual(dayNumbersAfter.count, 2)
-        for (before, after) in zip(dayNumbersBefore, dayNumbersAfter) {
-            XCTAssertEqual(Int(after), (Int(before) ?? -2) + 1, "Each day number should advance exactly once")
-        }
+        // The day numbers refresh from a separate account read that can land after the
+        // DONE TODAY badges, so wait (bounded) for them instead of reading once.
+        let expectedDayNumbers = dayNumbersBefore.map { String((Int($0) ?? -2) + 1) }
+        let numbersAdvanced = NSPredicate { _, _ in self.homeDayNumbers(in: online) == expectedDayNumbers }
+        let numbersResult = XCTWaiter().wait(
+            for: [XCTNSPredicateExpectation(predicate: numbersAdvanced, object: nil)],
+            timeout: 15
+        )
+        XCTAssertEqual(
+            numbersResult, .completed,
+            "Each day number should advance exactly once: \(dayNumbersBefore) -> \(homeDayNumbers(in: online))"
+        )
         XCTAssertFalse(online.buttons["home.combineButton"].exists, "Action should be gone once both tracks are done")
         attachScreenshot("1076-reconnected-home", of: online)
 
