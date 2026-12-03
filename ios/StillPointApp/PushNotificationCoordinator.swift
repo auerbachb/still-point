@@ -189,6 +189,10 @@ private actor SignOutRemote {
     }
 }
 
+/// Set for the local half of a sign-out, so a second tap cannot interleave with the
+/// first and capture an already-cleared session that owes nothing.
+@MainActor private var signOutInProgress = false
+
 extension PushNotificationCoordinator {
     /// Settings "Log Out". Signs out locally without waiting on the network, then
     /// sends the device-token unregister and server logout best-effort with the
@@ -199,6 +203,9 @@ extension PushNotificationCoordinator {
     /// could belong to whoever signs in next.
     @MainActor
     func signOut(appVM: AppViewModel) async {
+        guard !signOutInProgress else { return }
+        signOutInProgress = true
+        defer { signOutInProgress = false }
         let session = await APIClient.shared.endSessionLocally()
         // Cleared synchronously so a new account registers its own token; the owed
         // record below carries this one.
