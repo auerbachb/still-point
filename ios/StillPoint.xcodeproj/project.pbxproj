@@ -123,6 +123,7 @@
 		8CA290B90CE6FEFD1AF63029 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 3152E47B6A19C92FD8070D82 /* GoogleSignIn */; };
 		8CBA97A1F31F84D0E9F4C9A9 /* XCTestCase+StillPointUITest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B23F8B7485676B36D719DE /* XCTestCase+StillPointUITest.swift */; };
 		8D709D413661A4E17E2BE79B /* StillPointShared in Frameworks */ = {isa = PBXBuildFile; productRef = B19B74EF8417963901ED4295 /* StillPointShared */; };
+		903053B79D55171090564EF2 /* DynamicTypeReflowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CFC57FEDC5611C7F1AD6AFF /* DynamicTypeReflowUITests.swift */; };
 		92415E1B8326C5322B4AF20F /* 59.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 6AC6B9115F2C05BB7EFFFA9F /* 59.mp3 */; };
 		93184A5F531520F4C650ECFB /* 36.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 0D147E22AE19B02C80DE77AF /* 36.mp3 */; };
 		97FDA808FB1CFD7C22FB1327 /* AppViewModel+UITestSeeds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 407C13CECF97B6E3B783A89C /* AppViewModel+UITestSeeds.swift */; };
@@ -252,6 +253,7 @@
 		09DD5F417FDE26DAF6433E65 /* PathwayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathwayView.swift; sourceTree = "<group>"; };
 		0B6995EFA6ECE7D5ACA22CA5 /* FocusActivityViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusActivityViewModel.swift; sourceTree = "<group>"; };
 		0BD7D2C82C908604A0C3D914 /* PublicBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicBoardView.swift; sourceTree = "<group>"; };
+		0CFC57FEDC5611C7F1AD6AFF /* DynamicTypeReflowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicTypeReflowUITests.swift; sourceTree = "<group>"; };
 		0D147E22AE19B02C80DE77AF /* 36.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 36.mp3; sourceTree = "<group>"; };
 		0D22599DCB705628A5CB6F51 /* BoardViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardViewModel.swift; sourceTree = "<group>"; };
 		0DAA0ED0064C69AE18FAD991 /* BuddyFilterChips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuddyFilterChips.swift; sourceTree = "<group>"; };
@@ -474,6 +476,7 @@
 		00907B112AF3AFED14FA0192 /* StillPointAppUITests */ = {
 			isa = PBXGroup;
 			children = (
+				0CFC57FEDC5611C7F1AD6AFF /* DynamicTypeReflowUITests.swift */,
 				75EF36DCD819BEE81EEDCD05 /* LAUNCH_ENVIRONMENT.md */,
 				4403CCBFAB0BBC4C105959AC /* PITFALLS.md */,
 				45BC84AB51307C865EF7257A /* README.md */,
@@ -1113,6 +1116,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				903053B79D55171090564EF2 /* DynamicTypeReflowUITests.swift in Sources */,
 				3AD114B1095E5A14BABFA49B /* SPCapsuleButtonStyleUITests.swift in Sources */,
 				1AD1C504911C0820878EFAA4 /* SnapshotHelper.swift in Sources */,
 				E636EACFC27E6022A80898FC /* SnapshotTests.swift in Sources */,

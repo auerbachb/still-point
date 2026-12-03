@@ -31,6 +31,8 @@ struct UsernameEditView: View {
     /// flight — and the whole block is disabled for exactly that long.
     private var displayedUsername: String { user.username }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: SPSpacing.s2) {
             if editingUsername {
@@ -47,7 +49,10 @@ struct UsernameEditView: View {
                         }
                     }
 
-                HStack(spacing: SPSpacing.s2) {
+                // #1254: Save and Cancel stack at accessibility sizes.
+                (dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: SPSpacing.s2))
+                    : AnyLayout(HStackLayout(spacing: SPSpacing.s2))) {
                     Button {
                         Task { @MainActor in
                             await saveUsername(currentUsername: displayedUsername)
@@ -78,26 +83,7 @@ struct UsernameEditView: View {
                         .accessibilityIdentifier("settings.usernameError")
                 }
             } else {
-                HStack(alignment: .center, spacing: SPSpacing.s2) {
-                    Text("Username")
-                        .font(SPFont.mono(13))
-                        .foregroundStyle(Color(SPColor.fg3))
-                    Spacer(minLength: SPSpacing.s2)
-                    Text(displayedUsername)
-                        .font(SPFont.mono(13))
-                        .foregroundStyle(Color(SPColor.fg))
-                        .lineLimit(1)
-                        .accessibilityIdentifier("settings.usernameDisplay")
-                    Button("Edit") {
-                        beginUsernameEdit(savedUsername: displayedUsername)
-                    }
-                    .font(SPFont.mono(10, weight: .medium))
-                    .tracking(2)
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("Edit username")
-                    .accessibilityIdentifier("settings.usernameEditButton")
-                    .disabled(isSaving)
-                }
+                usernameRow
 
                 if let usernameSuccessMessage {
                     Text(usernameSuccessMessage)
@@ -116,6 +102,63 @@ struct UsernameEditView: View {
             if !editingUsername, let newValue {
                 usernameDraft = newValue
             }
+        }
+    }
+
+    private var usernameLabel: some View {
+        Text("Username")
+            .font(SPFont.mono(13))
+            .foregroundStyle(Color(SPColor.fg3))
+    }
+
+    private var usernameValue: some View {
+        Text(displayedUsername)
+            .font(SPFont.mono(13))
+            .foregroundStyle(Color(SPColor.fg))
+            .accessibilityIdentifier("settings.usernameDisplay")
+    }
+
+    private var usernameEditButton: some View {
+        Button("Edit") {
+            beginUsernameEdit(savedUsername: displayedUsername)
+        }
+        .font(SPFont.mono(10, weight: .medium))
+        .tracking(2)
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Edit username")
+        .accessibilityIdentifier("settings.usernameEditButton")
+        .disabled(isSaving)
+    }
+
+    /// #1254: label, name, and Edit share a line while they fit. Then the label
+    /// moves above the name and Edit. At the largest sizes the name and Edit
+    /// stack as well, so none of them splits across lines.
+    private var usernameRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: SPSpacing.s2) {
+                usernameLabel
+                Spacer(minLength: SPSpacing.s2)
+                usernameValue
+                usernameEditButton
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: SPSpacing.s1) {
+                usernameLabel
+                HStack(alignment: .center, spacing: SPSpacing.s2) {
+                    usernameValue
+                    Spacer(minLength: SPSpacing.s2)
+                    usernameEditButton
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: SPSpacing.s1) {
+                usernameLabel
+                usernameValue
+                usernameEditButton
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
