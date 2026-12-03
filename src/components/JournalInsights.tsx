@@ -106,7 +106,7 @@ export function JournalInsights({ thoughts }: { thoughts: Thought[] }) {
       <p aria-live="polite">{notes.length} selected · {characters.toLocaleString()} / 16,000 characters</p>
       <label style={{ display: "flex", gap: 12, alignItems: "flex-start", minHeight: 44 }}>
         <input type="checkbox" checked={consent} disabled={busy || !valid} onChange={event => setConsent(event.target.checked)} style={{ marginTop: 6 }} />
-        <span>Send these {notes.length} selected notes to {status.providerLabel} for this reflection.</span>
+        <span>Send {notes.length} selected {notes.length === 1 ? "note" : "notes"} to {status.providerLabel} for this reflection.</span>
       </label>
       <p style={{ fontSize: 13, color: "var(--fg-2)" }}>{status.remaining} of 3 requests left today. Resets {new Date(status.resetAt).toLocaleString()}. Failed provider attempts count too.</p>
       {error && <p role="alert" style={{ color: "var(--accent-danger)", overflowWrap: "anywhere" }}>{error}</p>}
@@ -120,7 +120,7 @@ export function JournalInsights({ thoughts }: { thoughts: Thought[] }) {
         <p>{result.insight.summary}</p>
         {result.insight.themes.map((theme, index) => <section key={index} style={{ margin: "20px 0" }}>
           <h4>{theme.title}</h4><p>{theme.observation}</p>
-          <details><summary style={{ cursor: "pointer", minHeight: 44 }}>Source notes {theme.noteRefs.join(", ")}</summary>
+          <details><summary style={{ cursor: "pointer", minHeight: 44 }}>Source {theme.noteRefs.length === 1 ? "note" : "notes"} {theme.noteRefs.join(", ")}</summary>
             {theme.noteRefs.map(ref => <blockquote key={ref} style={{ margin: "8px 0", paddingLeft: 12, borderLeft: "2px solid var(--border-2)", whiteSpace: "pre-wrap" }}>{ref}. {result.notes[ref - 1]?.text}</blockquote>)}
           </details>
         </section>)}

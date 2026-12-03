@@ -24,15 +24,15 @@ test("only explicitly selected notes are sent after one-request consent", async 
   expect(calls).toBe(0);
   await panel.getByLabel(/Day 2.*I keep planning tomorrow/).check();
   await expect(create).toBeDisabled();
-  await panel.getByLabel("Send these 1 selected notes to Google Gemini for this reflection.", { exact: true }).check();
+  await panel.getByLabel("Send 1 selected note to Google Gemini for this reflection.", { exact: true }).check();
   await create.click();
   await expect(panel.getByRole("article", { name: "Your journal reflection" })).toBeVisible();
   await expect(panel.getByRole("article", { name: "Your journal reflection" })).toBeInViewport();
   await expect(panel.getByRole("article", { name: "Your journal reflection" })).toBeFocused();
   expect(posted).toEqual({ consent: true, provider: "gemini", thoughtIds: [notes[0].id] });
   expect(JSON.stringify(posted)).not.toContain(notes[1].text);
-  await expect(panel.getByLabel("Send these 1 selected notes to Google Gemini for this reflection.", { exact: true })).not.toBeChecked();
-  await panel.getByText("Source notes 1", { exact: true }).click();
+  await expect(panel.getByLabel("Send 1 selected note to Google Gemini for this reflection.", { exact: true })).not.toBeChecked();
+  await panel.getByText("Source note 1", { exact: true }).click();
   await expect(panel.getByRole("blockquote")).toContainText(notes[0].text);
   await expect(panel.getByRole("article")).not.toContainText(notes[1].text);
   await expectNoHorizontalOverflow(page);
@@ -52,10 +52,10 @@ test("a changed provider requires fresh consent before another request", async (
   await page.getByRole("button", { name: "Explore journal themes" }).click();
   const panel = page.getByRole("region", { name: "Journal reflections" });
   await panel.getByLabel(/Day 2.*I keep planning tomorrow/).check();
-  await panel.getByLabel("Send these 1 selected notes to Google Gemini for this reflection.", { exact: true }).check();
+  await panel.getByLabel("Send 1 selected note to Google Gemini for this reflection.", { exact: true }).check();
   await panel.getByRole("button", { name: "Create reflection" }).click();
   await expect(panel.getByRole("alert")).toContainText("provider changed");
-  await expect(panel.getByLabel("Send these 1 selected notes to OpenAI for this reflection.", { exact: true })).not.toBeChecked();
+  await expect(panel.getByLabel("Send 1 selected note to OpenAI for this reflection.", { exact: true })).not.toBeChecked();
   await expect(panel.getByRole("button", { name: "Create reflection" })).toBeDisabled();
 });
 
@@ -73,7 +73,7 @@ test("a late reflection cannot appear after account adoption", async ({ page, en
   await page.getByRole("button", { name: "Explore journal themes" }).click();
   const panel = page.getByRole("region", { name: "Journal reflections" });
   await panel.getByLabel(/Day 2.*I keep planning tomorrow/).check();
-  await panel.getByLabel("Send these 1 selected notes to Google Gemini for this reflection.", { exact: true }).check();
+  await panel.getByLabel("Send 1 selected note to Google Gemini for this reflection.", { exact: true }).check();
   await panel.getByRole("button", { name: "Create reflection" }).click();
   await started;
   mockApiState.user = { ...mockApiState.user, id: "insights-second-account", username: "insights_second", email: "insights-second@stillpoint.test" };
