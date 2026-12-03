@@ -6,7 +6,8 @@ mkdir -p artifacts/e2e/ios
 xcodebuild -version
 xcrun simctl list runtimes
 if [[ "$lane" == smoke ]]; then
-  git show 63365c2:ios/StillPointAppUITests/DynamicTypeReflowUITests.swift > ios/StillPointAppUITests/DynamicTypeReflowUITests.swift
+  git fetch origin 63365c2e048c0b65a4f50c67dd209af811ecb8ca
+  git show 63365c2e048c0b65a4f50c67dd209af811ecb8ca:ios/StillPointAppUITests/DynamicTypeReflowUITests.swift > ios/StillPointAppUITests/DynamicTypeReflowUITests.swift
 fi
 xcrun simctl list devices available -j > /tmp/1259-devices.json
 xcrun simctl list runtimes -j > /tmp/1259-runtimes.json
