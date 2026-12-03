@@ -36,6 +36,13 @@ opt-in, use your chosen timezone, and respect quiet hours and active sessions.
 Push uses the existing notification setup; Telegram requires a configured bot
 and a verified private-chat connection. See [setup and behavior](docs/intentions.md).
 
+## Journal reflections
+
+When configured, **Explore journal themes** lets you select journal notes and
+consent to one AI reflection. Each theme includes its source notes; reflections
+are temporary and stay separate from session statistics. See
+[privacy, setup and limits](docs/journal-insights.md).
+
 ## Stack
 
 | Layer | Tool |

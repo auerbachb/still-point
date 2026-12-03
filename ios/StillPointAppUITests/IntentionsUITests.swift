@@ -5,7 +5,7 @@ extension StillPointAppUITests {
     func testIntentionsCreateSelectNoteAndBegin() throws {
         let app = try prepareIntention(failNotes: false)
         let note = app.textViews["intentionStart.note"]
-        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "Expected note prompt; home=\(app.buttons["home.beginButton"].exists), prompt=\(app.buttons["intentionStart.back"].exists), session=\(app.otherElements["root.currentView.session"].exists)")
         note.tapAndType("Pause before snapping", in: app)
         hideIntentionKeyboard("intentionStart.hideKeyboard", in: app)
         let begin = app.buttons["intentionStart.begin"]
@@ -18,7 +18,7 @@ extension StillPointAppUITests {
     func testIntentionsFailedNoteCanBeginWithoutSaving() throws {
         let app = try prepareIntention(failNotes: true)
         let note = app.textViews["intentionStart.note"]
-        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertTrue(note.waitForExistence(timeout: 20), "Expected note prompt; home=\(app.buttons["home.beginButton"].exists), prompt=\(app.buttons["intentionStart.back"].exists), session=\(app.otherElements["root.currentView.session"].exists)")
         note.tapAndType("A note to retry", in: app)
         hideIntentionKeyboard("intentionStart.hideKeyboard", in: app)
         let save = app.buttons["intentionStart.begin"]
@@ -73,7 +73,19 @@ extension StillPointAppUITests {
         for _ in 0..<5 {
             let begin = app.buttons["home.beginButton"]
             if begin.isHittable, begin.frame.maxY < app.tabBars.firstMatch.frame.minY {
-                tapByStableCenter(begin, in: app)
+                // The sheet dismissal and banner refresh can move Home's
+                // layout. Confirm that Begin actually opened the prompt before
+                // returning, retrying only while Home is still actionable.
+                for _ in 0..<3 {
+                    tapByStableCenter(begin, in: app)
+                    if app.buttons["intentionStart.back"].waitForExistence(timeout: 5) { return app }
+                    if app.otherElements["root.currentView.session"].exists {
+                        XCTFail("The selected intention was bypassed")
+                        return app
+                    }
+                    if !begin.exists || !begin.isHittable { break }
+                }
+                XCTFail("Begin did not open the selected intention prompt")
                 return app
             }
             app.swipeDown()

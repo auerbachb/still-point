@@ -53,6 +53,7 @@ struct IntentionStartView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Back") { appVM.intentionStartRequest = nil }.disabled(saving)
+                        .accessibilityIdentifier("intentionStart.back")
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()

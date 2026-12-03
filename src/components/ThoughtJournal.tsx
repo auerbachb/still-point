@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import type { Thought } from "@/lib/api";
 import { FlashHint } from "./FlashHint";
+import { JournalInsights } from "./JournalInsights";
 
 type ThoughtJournalProps = {
   username: string;
@@ -76,6 +77,8 @@ export function ThoughtJournal({ username }: ThoughtJournalProps) {
           thoughts captured
         </div>
       </div>
+
+      <JournalInsights thoughts={thoughts} />
 
       <div style={{ width: "100%", maxWidth: "min(500px, calc(100vw - 40px))" }}>
         <FlashHint>
