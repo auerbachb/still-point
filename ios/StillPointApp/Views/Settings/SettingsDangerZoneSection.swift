@@ -21,10 +21,9 @@ struct SettingsDangerZoneSection: View {
         // children would.
         VStack(spacing: SPSpacing.s5) {
             Button {
+                // #1250: local sign-out first; the network calls follow best-effort.
                 Task {
-                    try? await PushNotificationCoordinator.shared.unregisterCurrentDeviceToken()
-                    try? await APIClient.shared.logout()
-                    appVM.didLogout()
+                    await PushNotificationCoordinator.shared.signOut(appVM: appVM)
                 }
             } label: {
                 Text("Log Out")

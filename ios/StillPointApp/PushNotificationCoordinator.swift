@@ -164,3 +164,59 @@ final class PushNotificationCoordinator: NSObject, UIApplicationDelegate, UNUser
         return environment
     }
 }
+
+// MARK: - Sign-out (#1250)
+
+/// Holds the one `SignOutCoordinator`, built on first use because its transport
+/// needs the API client's base URL, which an actor read provides.
+private actor SignOutRemote {
+    static let shared = SignOutRemote()
+    private var coordinator: SignOutCoordinator?
+
+    func get() async -> SignOutCoordinator {
+        if let coordinator { return coordinator }
+        // The transport reads the base URL at send time, so this one instance stays
+        // correct across `setBaseURL(_:)`. Re-checked after the await: two callers
+        // can both get here while the first is suspended.
+        let transport = await APIClient.shared.signOutTransport()
+        if let coordinator { return coordinator }
+        let created = SignOutCoordinator(store: KeychainOwedSignOutStore(), transport: transport)
+        coordinator = created
+        return created
+    }
+}
+
+extension PushNotificationCoordinator {
+    /// Settings "Log Out". Signs out locally without waiting on the network, then
+    /// sends the device-token unregister and server logout best-effort with the
+    /// credentials captured before they were cleared.
+    ///
+    /// Order matters: capture and clear the credentials first (one actor step, no
+    /// network), persist what is owed, then flip the UI. Credentials captured later
+    /// could belong to whoever signs in next.
+    @MainActor
+    func signOut(appVM: AppViewModel) async {
+        let session = await APIClient.shared.endSessionLocally()
+        // Cleared synchronously so a new account registers its own token; the owed
+        // record below carries this one.
+        let stored = DeviceTokenStore.load()
+        DeviceTokenStore.clear()
+        let coordinator = await SignOutRemote.shared.get()
+        if let stored {
+            await coordinator.record(OwedSignOut(
+                session: session,
+                token: stored.token,
+                apnsEnvironment: stored.apnsEnvironment
+            ))
+        }
+        appVM.didLogout()
+        Task.detached {
+            await coordinator.drain(endingSession: session)
+        }
+    }
+
+    /// Launch/foreground: sends an unregister a past sign-out could not deliver.
+    func retryOwedSignOut() async {
+        await SignOutRemote.shared.get().drain()
+    }
+}

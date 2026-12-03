@@ -191,6 +191,9 @@ struct RootView: View {
     // MARK: - Lifecycle
 
     private func checkAuthAndFlushOfflineQueue() async {
+        // #1250: an unregister a past sign-out could not deliver. Not awaited: it
+        // never gates auth, and its credentials are the old account's own.
+        Task { await PushNotificationCoordinator.shared.retryOwedSignOut() }
         await appVM.checkAuth()
         await reachability.flushOfflineQueue(ownerUserId: appVM.currentUser?.id)
     }
