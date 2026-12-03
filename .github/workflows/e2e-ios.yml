@@ -1,10 +1,13 @@
-name: Diagnostic native intentions (never merge)
+name: Diagnostic native features (never merge)
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: string
         default: logs
+      feature_ref:
+        type: string
+        default: issue-1219-native-intentions
 permissions:
   contents: write
   actions: read
@@ -13,10 +16,18 @@ jobs:
     if: github.event.inputs.mode != 'logs'
     runs-on: macos-26
     timeout-minutes: 35
+    env:
+      FEATURE_REF: ${{ github.event.inputs.feature_ref || 'issue-1219-native-intentions' }}
     steps:
+      - name: Validate source feature branch
+        run: |
+          case "$FEATURE_REF" in
+            issue-1219-native-intentions|issue-112-native-insights) ;;
+            *) echo 'Unsupported feature branch'; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: issue-1219-native-intentions
+          ref: ${{ env.FEATURE_REF }}
           persist-credentials: false
       - uses: ./.github/actions/ios-xcodegen
         with:
@@ -26,6 +37,8 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
         with:
           script: |
+            const featureRef = process.env.FEATURE_REF;
+            if (!['issue-1219-native-intentions','issue-112-native-insights'].includes(featureRef)) throw new Error('Unsupported feature branch');
             const fs = require('fs');
             const cp = require('child_process');
             const git = (...args) => cp.execFileSync('git', args, {encoding:'utf8'}).trim();
@@ -38,8 +51,8 @@ jobs:
             const repo = {...context.repo};
             const old = await github.rest.git.getCommit({...repo,commit_sha:parent});
             const tree = await github.rest.git.createTree({...repo,base_tree:old.data.tree.sha,tree:paths.map(path=>({path,mode:'100644',type:'blob',content:fs.readFileSync(path,'utf8')}))});
-            const commit = await github.rest.git.createCommit({...repo,message:'chore(ios): regenerate XcodeGen project for intentions',tree:tree.data.sha,parents:[parent]});
-            await github.rest.git.updateRef({...repo,ref:'heads/issue-1219-native-intentions',sha:commit.data.sha,force:false});
+            const commit = await github.rest.git.createCommit({...repo,message:'chore(ios): regenerate pinned XcodeGen project',tree:tree.data.sha,parents:[parent]});
+            await github.rest.git.updateRef({...repo,ref:'heads/'+featureRef,sha:commit.data.sha,force:false});
             core.notice('Committed generated outputs: '+commit.data.sha);
       - name: Diagnose shared compilation
         if: false
@@ -47,12 +60,21 @@ jobs:
         run: |
           set -o pipefail
           swift test --package-path ios/StillPointShared 2>&1 | tee /tmp/intentions-swift.log
-      - name: Diagnose app compilation
+      - name: Run focused feature UI checks
+        if: github.event.inputs.mode != 'generate'
         continue-on-error: true
         run: |
           set -o pipefail
           device_id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; ds=[d for items in json.load(sys.stdin)["devices"].values() for d in items if "iPhone" in d["name"]]; ds.sort(key=lambda d: ("SE" not in d["name"], "17 Pro" not in d["name"])); print(ds[0]["udid"])')"
-          xcodebuild test -project ios/StillPoint.xcodeproj -scheme StillPoint -configuration Debug -destination "platform=iOS Simulator,id=$device_id" -only-testing:StillPointAppUITests/StillPointAppUITests/testIntentionsCreateSelectNoteAndBegin -only-testing:StillPointAppUITests/StillPointAppUITests/testIntentionsFailedNoteCanBeginWithoutSaving CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/intentions-app.log
+          tests=(testIntentionsCreateSelectNoteAndBegin testIntentionsFailedNoteCanBeginWithoutSaving)
+          if [[ "$FEATURE_REF" == 'issue-112-native-insights' ]]; then
+            tests=(testJournalReflectionRequiresConsentAndClearsOnClose testJournalReflectionFailureRetainsSelectionAndRequiresFreshConsent)
+          fi
+          flags=()
+          for test_name in "${tests[@]}"; do
+            flags+=("-only-testing:StillPointAppUITests/StillPointAppUITests/$test_name")
+          done
+          xcodebuild test -project ios/StillPoint.xcodeproj -scheme StillPoint -configuration Debug -destination "platform=iOS Simulator,id=$device_id" "${flags[@]}" CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/intentions-app.log
       - name: Expose bounded compiler diagnostics
         if: always()
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
@@ -66,6 +88,7 @@ jobs:
             }
 
   read-prior-critical:
+    if: github.event.inputs.mode != 'generate'
     runs-on: ubuntu-latest
     steps:
       - name: Read completed critical failure log
