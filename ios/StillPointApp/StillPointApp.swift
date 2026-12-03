@@ -69,6 +69,9 @@ struct StillPointApp: App {
               truthy(env["SP_UI_TEST_RESET_STORE"]) else {
             return
         }
+        // #722: the keep-sounds-while-locked toggle lives in UserDefaults, which a
+        // simulator reinstall does not always clear; reset it with the store.
+        BackgroundTickPrefs.resetPersistedPrefs()
         let fm = FileManager.default
         let appSupport: URL
         do {
