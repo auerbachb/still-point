@@ -892,7 +892,7 @@ export default function StillPoint() {
       )}
 
       {!overlay && tab === "journal" && (
-        <ThoughtJournal username={user.username} />
+        <ThoughtJournal key={user.id} username={user.username} />
       )}
 
       {!overlay && tab === "board" && (

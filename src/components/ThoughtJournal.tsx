@@ -13,13 +13,19 @@ export function ThoughtJournal({ username }: ThoughtJournalProps) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/thoughts")
-      .then(r => r.json())
+    const controller = new AbortController();
+    fetch("/api/thoughts", { signal: controller.signal, cache: "no-store" })
+      .then(r => {
+        if (!r.ok) throw new Error("Could not load journal");
+        return r.json();
+      })
       .then(data => {
+        if (controller.signal.aborted) return;
         setThoughts(data.thoughts || []);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, []);
 
   const grouped = thoughts.reduce<Record<number, Thought[]>>((acc, t) => {
