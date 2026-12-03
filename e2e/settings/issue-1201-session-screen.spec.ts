@@ -22,7 +22,8 @@ test.describe("#1201 session-screen settings in the browser", () => {
     for (const [label] of components) {
       await expect(page.getByRole("button", { name: `Show ${label} on session screen`, exact: true })).toHaveAttribute("aria-pressed", "false");
     }
-    await tap(page.getByRole("button", { name: "home", exact: true }));
+    // Use the public route: Next dev indicators can cover the fixed Home tab.
+    await page.goto("/app/progress");
     await tap(page.getByRole("button", { name: "Begin", exact: true }));
     for (const [, name] of components) {
       await expect(page.locator(`[data-session-component="${name}"]`)).toHaveCount(0);
@@ -45,7 +46,7 @@ test.describe("#1201 session-screen settings in the browser", () => {
     for (const [label] of components) {
       await expect(page.getByRole("button", { name: `Hide ${label} on session screen`, exact: true })).toHaveAttribute("aria-pressed", "true");
     }
-    await tap(page.getByRole("button", { name: "home", exact: true }));
+    await page.goto("/app/progress");
     await tap(page.getByRole("button", { name: "Begin", exact: true }));
     for (const [, name] of components) {
       await expect(page.locator(`[data-session-component="${name}"]`)).toHaveCount(1);
@@ -56,7 +57,7 @@ test.describe("#1201 session-screen settings in the browser", () => {
     await ensureLoggedIn();
     await tap(page.getByRole("button", { name: "settings", exact: true }));
     await tap(page.getByRole("button", { name: "Hide block grid on session screen", exact: true }));
-    await tap(page.getByRole("button", { name: "home", exact: true }));
+    await page.goto("/app/progress");
     await tap(page.getByRole("button", { name: "Begin", exact: true }));
     await tapWithControlReveal(page, page.getByRole("button", { name: "Show only the timer", exact: true }));
     for (const [, name] of components) {
