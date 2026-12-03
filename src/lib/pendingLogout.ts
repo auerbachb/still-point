@@ -52,7 +52,10 @@ export function sendServerLogout(): Promise<boolean> {
   const attempt = (async () => {
     try {
       const res = await fetch("/api/auth/logout", { method: "POST", keepalive: true });
-      if (res?.ok) {
+      // A 401 means the server already holds no session for this cookie, so
+      // the owed logout is effectively done; leaving the marker would trap the
+      // person on the retry screen.
+      if (res?.ok || res?.status === 401) {
         clearPendingLogout();
         return true;
       }
@@ -65,4 +68,19 @@ export function sendServerLogout(): Promise<boolean> {
   });
   inFlight = attempt;
   return attempt;
+}
+
+/**
+ * Redirect sign-ins (Google, Apple) leave the page and come back through a
+ * server-minted cookie, so the new session would be found by a bootstrap that
+ * still sees the owed-logout marker and ended by it. Settle the owed logout
+ * before leaving; resolves false (do not redirect) when it cannot be settled,
+ * which only happens with no network, where the redirect could not complete.
+ */
+export async function settlePendingLogoutBeforeRedirect(): Promise<boolean> {
+  // An in-flight logout leaves the marker set until it lands, so this joins it
+  // rather than racing it: a logout that completes after a new login would
+  // clear the new session's cookie.
+  if (!hasPendingLogout()) return true;
+  return sendServerLogout();
 }

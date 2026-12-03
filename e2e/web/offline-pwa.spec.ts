@@ -443,10 +443,12 @@ test.describe("offline-first web PWA", () => {
     await logoutRequest;
     await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
     await expect.poll(() => mockApiState.authenticated).toBe(false);
-    expect(
-      await page.evaluate(() => localStorage.getItem("stillpoint_pending_logout_v1")),
-      "a delivered logout leaves nothing owed",
-    ).toBeNull();
+    // The marker clears when the response lands, a beat after the server flips.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("stillpoint_pending_logout_v1")), {
+        message: "a delivered logout leaves nothing owed",
+      })
+      .toBeNull();
   });
 
   // #1198 / #701: a healthy online load never shows the offline strip, not even
