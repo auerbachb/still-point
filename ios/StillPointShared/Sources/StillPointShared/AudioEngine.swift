@@ -804,6 +804,10 @@ public final class AudioEngine: @unchecked Sendable {
     private func handleDidEnterBackground() {
         serialQueue.async { [weak self] in
             guard let self, self.engine.isRunning else { return }
+            // #722: read fresh so a Settings change applies to a sit already running.
+            guard BackgroundTickPrefs.shouldPauseEngineOnBackground(
+                keepTickingWhileLocked: BackgroundTickPrefs.keepTickingWhileLocked()
+            ) else { return }
             self.engine.pause()
         }
     }

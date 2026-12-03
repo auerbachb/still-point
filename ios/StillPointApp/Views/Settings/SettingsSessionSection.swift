@@ -27,6 +27,10 @@ struct SettingsSessionSection: View {
     @Binding var ambientSoundEnabled: Bool
     @Binding var isUpdatingAmbientSound: Bool
 
+    /// #722: device-local, so it binds to UserDefaults directly rather than the account.
+    /// `@AppStorage` observes the store, so every iPad window's switch re-renders from
+    /// the one value and the engine reads the same key via `BackgroundTickPrefs`.
+    @AppStorage(BackgroundTickPrefs.keepTickingWhileLockedKey) private var keepTickingWhileLocked = false
     @State private var showAttentionUnsupportedAlert = false
     @State private var showAttentionPermissionDeniedAlert = false
     @State private var showAmbientSoundPermissionDeniedAlert = false
@@ -77,6 +81,19 @@ struct SettingsSessionSection: View {
             }
             .tint(SPColor.green)
             .accessibilityIdentifier("settings.keepScreenAwakeDuringSessionToggle")
+
+            Toggle(isOn: $keepTickingWhileLocked) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep sounds playing when locked")
+                        .font(SPFont.mono(13))
+                        .foregroundStyle(Color(SPColor.fg))
+                    Text("Off by default: sounds pause when the screen locks. Turn on to keep the tick, chimes and completion sound going with the screen off.")
+                        .font(SPFont.serif(13, weight: .light))
+                        .foregroundStyle(Color(SPColor.fg4))
+                }
+            }
+            .tint(SPColor.green)
+            .accessibilityIdentifier("settings.keepTickingWhileLockedToggle")
 
             Toggle(isOn: $sessionIntroEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
