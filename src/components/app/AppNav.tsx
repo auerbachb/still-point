@@ -45,6 +45,7 @@ const TAB_ICONS: Record<Tab, ReactNode> = {
   ),
   // Reached from the Progress screen, not the nav row; defined to satisfy the
   // Record<Tab> type.
+  habits: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" /></>,
   buddy: (
     <>
       <circle cx="9" cy="8" r="3" />

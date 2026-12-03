@@ -47,6 +47,7 @@ type HomeViewProps = {
   onBreath?: () => void;
   /** #680: open the focus game (its start screen first). The button only renders when set. */
   onFocusGames?: () => void;
+  onHabits?: () => void;
   /** #836: the focus goal counter; the button shows `focusSessionDuration` of it. */
   focusActivityDay?: number;
   /** #836: open the focus activity timer (#837: its category picker first).
@@ -401,6 +402,7 @@ export function HomeView({
   onQuickBegin,
   onBreath,
   onFocusGames,
+  onHabits,
   focusActivityDay = 1,
   onFocusActivity,
   focusActivityButtonRef,
@@ -590,6 +592,12 @@ export function HomeView({
       >
         Quick minute &middot; {QUICK_DURATION}s
       </button>
+
+      {onHabits && (
+        <button type="button" onClick={onHabits} style={{ background: "transparent", border: "1px solid var(--border-2)", color: "var(--fg-2)", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", padding: "12px 24px", borderRadius: 40, cursor: "pointer", minHeight: 44 }}>
+          Daily habits
+        </button>
+      )}
 
       {onFocusGames && (
         <button
