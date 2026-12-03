@@ -148,11 +148,11 @@ struct NotificationsSettingsView: View {
             .disabled(notificationPrefs.isSaving)
             .accessibilityIdentifier("notifications.dailyReminderFrequencyPicker")
 
-            HStack {
+            ReflowRow {
                 Text("Timezone")
                     .font(SPFont.mono(13))
                     .foregroundStyle(Color(SPColor.fg3))
-                Spacer()
+            } trailing: {
                 Text(notificationPrefs.timezoneDisplay)
                     .font(SPFont.mono(12))
                     .foregroundStyle(Color(SPColor.fg))

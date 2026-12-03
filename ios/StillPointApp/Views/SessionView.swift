@@ -46,6 +46,9 @@ struct SessionView: View {
     /// #563: ambient sound level sampler for solo sits.
     @State private var ambientSoundManager = AmbientSoundManager()
     @State private var guidedExerciseVM = GuidedExerciseViewModel()
+    /// #1254: at accessibility sizes the hold row stacks and the unlock
+    /// explainer scrolls with the other controls instead of pinning.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(appVM: AppViewModel, sessionType: SessionType = .standard, track: Track = .primary, combined: Bool = false) {
         self.appVM = appVM
@@ -711,6 +714,9 @@ struct SessionView: View {
             controlPanel
                 .opacity(secondaryChromeDimmed ? 0.32 : 1)
                 .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
+            if explainerScrollsWithControls {
+                trackingUnlockExplainer
+            }
         }
         .background(
             GeometryReader { proxy in
@@ -734,7 +740,8 @@ struct SessionView: View {
                 // #526: show hold cluster only when unlocked and not hidden by the user.
                 if appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster {
                     thumbReachHoldControls
-                } else if !appVM.trackingControlPrefsManager.trackingControlsUnlocked {
+                } else if !appVM.trackingControlPrefsManager.trackingControlsUnlocked
+                            && !explainerScrollsWithControls {
                     trackingUnlockExplainer
                 }
             }
@@ -749,6 +756,16 @@ struct SessionView: View {
             guard newValue >= 0, abs(newValue - pinnedChromeHeight) > 0.5 else { return }
             pinnedChromeHeight = newValue
         }
+    }
+
+    /// #1254: the unlock explainer is plain text. At accessibility sizes it
+    /// runs to a third of the screen, so it joins the scrolling controls
+    /// instead of pinning and squeezing them. Needs no thumb reach.
+    private var explainerScrollsWithControls: Bool {
+        dynamicTypeSize.isAccessibilitySize
+            && sessionInProgress
+            && !appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster
+            && !appVM.trackingControlPrefsManager.trackingControlsUnlocked
     }
 
     private var chromeMarker: some View {
@@ -938,12 +955,18 @@ struct SessionView: View {
 
     /// Primary hold targets pinned to the lower third + home-indicator safe area.
     private var thumbReachHoldControls: some View {
-        HStack(spacing: SPSpacing.s2) {
+        // #1254: side by side the two labels would split mid-word at
+        // accessibility sizes, so they stack. AnyLayout keeps both views' identity.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: SPSpacing.s2))
+            : AnyLayout(HStackLayout(spacing: SPSpacing.s2))
+        return layout {
             Text("\(vm.mindState == "thinking" ? "Release" : "Hold") — light distraction")
                 .font(SPFont.serifItalic(15))
                 .foregroundStyle(Color(SPColor.fg))
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
+                .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
                 .spCapsuleButtonStyle(
                     vm.mindState == "thinking" ? .amber : .green,
@@ -972,6 +995,7 @@ struct SessionView: View {
                 .foregroundStyle(Color(SPColor.fg))
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
+                .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, SPSpacing.s3)
                 .frame(maxWidth: .infinity, minHeight: Self.thumbReachHoldMinHeight)
@@ -1022,6 +1046,7 @@ struct SessionView: View {
             .font(SPFont.mono(11))
             .foregroundStyle(Color(SPColor.fg4))
             .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, SPSpacing.s4)
             .padding(.vertical, SPSpacing.s3)
             .frame(maxWidth: .infinity)
@@ -1054,6 +1079,12 @@ struct SessionView: View {
                         chimeToggle
                         endToggle
                     }
+                }
+                // #1254: the two toggles stack when they no longer share a line.
+                VStack(spacing: SPSpacing.s1) {
+                    cueModePicker
+                    chimeToggle
+                    endToggle
                 }
             }
             if vm.soundPrefs.haptics {
@@ -1203,6 +1234,20 @@ struct SessionView: View {
                     minimalViewButton
                 }
             }
+
+            // #1254: at accessibility sizes the capture label cannot share a
+            // line with the icon buttons without splitting a word, so each
+            // pill gets the full width and the icons sit below.
+            VStack(spacing: CGFloat(SessionControlLayout.infoBarGap)) {
+                if vm.isActive {
+                    guidedExerciseButton(fillsWidth: true)
+                }
+                captureThoughtButton(fillsWidth: true)
+                HStack(spacing: CGFloat(SessionControlLayout.infoBarGap)) {
+                    captureHelperButton
+                    minimalViewButton
+                }
+            }
         }
     }
 
@@ -1226,6 +1271,14 @@ struct SessionView: View {
                         extendButton(seconds: 60, title: SessionControlLayout.extendOneLabel, fillsWidth: true)
                         extendButton(seconds: 300, title: SessionControlLayout.extendFiveLabel, fillsWidth: true)
                     }
+                }
+
+                // #1254: one column once a 2x2 cell is too narrow for its label.
+                VStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                    pauseResumeButton(fillsWidth: true)
+                    endEarlyButton(fillsWidth: true)
+                    extendButton(seconds: 60, title: SessionControlLayout.extendOneLabel, fillsWidth: true)
+                    extendButton(seconds: 300, title: SessionControlLayout.extendFiveLabel, fillsWidth: true)
                 }
             }
 

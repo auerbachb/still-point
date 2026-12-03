@@ -127,3 +127,30 @@ extension View {
         modifier(DynamicTypeBridge())
     }
 }
+
+/// #1254: a label with trailing content. Sits on one line while both fit at
+/// their ideal width, and stacks the label above the trailing content once they
+/// do not (accessibility text sizes), so a label never splits across lines
+/// beside a control.
+struct ReflowRow<Label: View, Trailing: View>: View {
+    var spacing: CGFloat = SPSpacing.s2
+    @ViewBuilder var label: () -> Label
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: spacing) {
+                label()
+                Spacer(minLength: spacing)
+                trailing()
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: SPSpacing.s1) {
+                label()
+                trailing()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

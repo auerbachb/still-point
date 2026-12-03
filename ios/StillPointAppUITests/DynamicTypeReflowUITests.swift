@@ -1,0 +1,95 @@
+import XCTest
+
+/// #1254: at the largest accessibility text size (AX5) the Settings account rows
+/// stack and the session controls stay inside the window and reachable by scrolling.
+final class DynamicTypeReflowUITests: XCTestCase {
+    private let launchTimeout: TimeInterval = 45
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.ensurePortraitOrientation()
+    }
+
+    override func tearDownWithError() throws {
+        XCUIDevice.shared.ensurePortraitOrientation()
+    }
+
+    /// AX5, the largest accessibility category.
+    private func launchAtLargestAccessibilitySize(_ app: XCUIApplication) {
+        app.launchArguments += [
+            "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryAccessibilityXXXL"
+        ]
+        app.launch()
+    }
+
+    @MainActor
+    func testSettingsAccountRowsStackAtLargestAccessibilitySize() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, forceSettingsTab: true)
+        launchAtLargestAccessibilitySize(app)
+
+        waitForRoot("home", in: app, timeout: launchTimeout, failureMessage: "Authenticated shell did not appear")
+        XCTAssertTrue(app.staticTexts["settings.title"].waitForExistence(timeout: 8))
+
+        let editButton = app.buttons["settings.usernameEditButton"]
+        let usernameValue = app.staticTexts["settings.usernameDisplay"]
+        let usernameLabel = app.staticTexts["Username"]
+        XCTAssertTrue(editButton.waitForExistence(timeout: 8), "Edit button should exist")
+        XCTAssertTrue(usernameValue.exists)
+        XCTAssertTrue(usernameLabel.exists)
+
+        // Stacked: the label sits above the value and Edit instead of beside them.
+        XCTAssertLessThanOrEqual(
+            usernameLabel.frame.maxY,
+            usernameValue.frame.minY + 1,
+            "Username label should sit above its value at AX5"
+        )
+        XCTAssertLessThanOrEqual(
+            usernameLabel.frame.maxY,
+            editButton.frame.minY + 1,
+            "Username label should sit above Edit at AX5"
+        )
+        // One line each: a split label would be about twice the value's height.
+        XCTAssertLessThan(
+            usernameLabel.frame.height,
+            usernameValue.frame.height * 1.5,
+            "Username label should not wrap across lines"
+        )
+        let window = app.windows.firstMatch.frame
+        for element in [usernameLabel, usernameValue, editButton] {
+            XCTAssertGreaterThanOrEqual(element.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(element.frame.maxX, window.maxX)
+        }
+    }
+
+    @MainActor
+    func testSessionControlsStayReachableAtLargestAccessibilitySize() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600, forceStartSession: true)
+        launchAtLargestAccessibilitySize(app)
+
+        waitForRoot("session", in: app, timeout: launchTimeout, failureMessage: "Session screen did not appear")
+        XCTAssertTrue(app.staticTexts["session.timerLabel"].waitForExistence(timeout: 8))
+
+        let window = app.windows.firstMatch.frame
+        let identifiers = [
+            "session.pauseResumeButton",
+            "session.endEarlyButton",
+            "session.extendOneMinuteButton",
+            "session.extendFiveMinuteButton",
+            "session.abandonButton"
+        ]
+        for identifier in identifiers {
+            let button = app.buttons[identifier]
+            XCTAssertTrue(button.waitForExistence(timeout: 8), "\(identifier) should exist")
+            // Controls scroll, so bring each one into view, then it must be
+            // tappable and inside the window width (no clipped or squeezed pill).
+            for _ in 0..<8 where !button.isHittable {
+                app.swipeUp()
+            }
+            XCTAssertTrue(button.isHittable, "\(identifier) should be tappable after scrolling")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, identifier)
+            XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, identifier)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(identifier) keeps its 44pt tap target")
+        }
+    }
+}

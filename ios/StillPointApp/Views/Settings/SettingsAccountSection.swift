@@ -27,11 +27,11 @@ struct SettingsAccountSection: View {
                     savingUsername: $savingUsername
                 )
 
-                HStack {
+                ReflowRow {
                     Text("Email")
                         .font(SPFont.mono(13))
                         .foregroundStyle(Color(SPColor.fg3))
-                    Spacer()
+                } trailing: {
                     Text(user.email)
                         .font(SPFont.mono(13))
                         .foregroundStyle(Color(SPColor.fg))
