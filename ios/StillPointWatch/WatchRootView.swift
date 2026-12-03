@@ -62,7 +62,7 @@ struct WatchRootView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Breath counting")
-                    Text("Tap each breath")
+                    Text("Tap in, tap out")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
