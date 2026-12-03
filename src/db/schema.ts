@@ -638,6 +638,16 @@ export const sessions = pgTable("sessions", {
   ),
 }));
 
+/** #112: usage only; never stores journal text, prompts or generated output. */
+export const journalInsightUsage = pgTable("journal_insight_usage", {
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  usageDate: date("usage_date").notNull(),
+  attempts: integer("attempts").notNull(),
+}, table => ({
+  pk: primaryKey({ columns: [table.userId, table.usageDate] }),
+  attemptsCheck: check("journal_insight_usage_attempts_range", sql`${table.attempts} between 1 and 3`),
+}));
+
 export const thoughts = pgTable("thoughts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
