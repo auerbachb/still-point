@@ -77,4 +77,12 @@ describe("pendingLogout (#1247)", () => {
     expect(sessionStorage.getItem("stillpoint_pending_logout_v1")).toBe("1");
     spy.mockRestore();
   });
+
+  test("a logout whose marker another tab already cleared is not sent", async () => {
+    markPendingLogout();
+    localStorage.removeItem("stillpoint_pending_logout_v1");
+    sessionStorage.removeItem("stillpoint_pending_logout_v1");
+    await expect(sendServerLogout()).resolves.toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -32,14 +32,19 @@ export function hasPendingLogout(): boolean {
 
 export function markPendingLogout(): void {
   if (typeof window === "undefined") return;
-  memoryMarker = true;
+  // The module flag backs up the stores only when none of them took the write;
+  // otherwise the shared localStorage stays the single source of truth, so a
+  // sign-in in another tab (which clears it) cancels this tab's owed logout too.
+  let stored = false;
   for (const store of [() => localStorage, () => sessionStorage]) {
     try {
       store().setItem(STORAGE_KEY, "1");
+      stored = true;
     } catch {
-      // Best-effort per store; the in-memory flag above still holds for this tab.
+      // Best-effort per store.
     }
   }
+  memoryMarker = !stored;
 }
 
 export function clearPendingLogout(): void {
@@ -65,6 +70,9 @@ let inFlight: Promise<boolean> | null = null;
 export function sendServerLogout(): Promise<boolean> {
   if (inFlight) return inFlight;
   const attempt = (async () => {
+    // Re-check at send time: a sign-in in another tab clears the shared marker,
+    // and a logout sent after that would clear the new session's cookie.
+    if (!hasPendingLogout()) return true;
     try {
       const res = await fetch("/api/auth/logout", { method: "POST", keepalive: true });
       // A 401 means the server already holds no session for this cookie, so
