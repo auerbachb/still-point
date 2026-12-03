@@ -36,6 +36,38 @@ enum UITestDualTrackSeed: Equatable, Sendable {
     case primaryDone
 }
 
+/// How `SP_UI_TEST_BUDDY_JOIN_OUTCOME` answers a buddy join (#1204). The failures
+/// mirror what `src/app/api/buddy/sessions/join/route.ts` returns.
+enum UITestBuddyJoinOutcome: Equatable, Sendable {
+    /// The join succeeds (the default).
+    case success
+    /// Every join fails as a dead network does.
+    case noNetwork
+    /// The first join fails as a dead network does; later ones succeed.
+    case noNetworkOnce
+    /// No such invite: 404.
+    case invalid
+    /// The session is over: 409.
+    case expired
+    /// The session already started and takes no new guests: 409.
+    case used
+    /// The joiner is not friends with the host: 403.
+    case notFriends
+
+    /// Case-insensitive. An unknown or missing value is `success`.
+    static func parse(_ value: String?) -> UITestBuddyJoinOutcome {
+        switch value?.lowercased() {
+        case "nonetwork": return .noNetwork
+        case "nonetworkonce": return .noNetworkOnce
+        case "invalid": return .invalid
+        case "expired": return .expired
+        case "used": return .used
+        case "notfriends": return .notFriends
+        default: return .success
+        }
+    }
+}
+
 struct UITestConfig: Sendable {
     let seedAuthenticated: Bool
     let resetStore: Bool
@@ -64,9 +96,23 @@ struct UITestConfig: Sendable {
     /// (`SP_UI_TEST_FOCUS_HISTORY`).
     let focusHistorySeed: Bool
 
+    /// #1204: a single-track account with a completed sit yesterday and the day
+    /// before (`SP_UI_TEST_YESTERDAY_DONE`). Dated from the business clock, so a
+    /// test pairs it with `SP_UI_TEST_NOW` to open just after midnight or at 6:00.
+    let yesterdayDoneSeed: Bool
+    /// #1204: how the fake buddy API answers a join (`SP_UI_TEST_BUDDY_JOIN_OUTCOME`).
+    let buddyJoinOutcome: UITestBuddyJoinOutcome
+    /// #1204: an invite link the app receives once at launch, through the same
+    /// path as a tapped link (`SP_UI_TEST_BUDDY_INVITE_URL`).
+    let buddyInviteURL: String?
+    /// #1204: the instant the business clock starts at (`SP_UI_TEST_NOW`).
+    let fixedNow: Date?
+    /// #1204: the zone local days are read in (`SP_UI_TEST_TIME_ZONE`).
+    let timeZone: TimeZone?
+
     /// True when any #1199 state seed is set, so the store is built from the seed.
     var hasStateSeed: Bool {
-        dualTrackSeed != .none || recoveryRampSeed || focusHistorySeed
+        dualTrackSeed != .none || recoveryRampSeed || focusHistorySeed || yesterdayDoneSeed
     }
 
     /// #896: a signed-in config with every forced failure off, for the package's
@@ -84,11 +130,17 @@ struct UITestConfig: Sendable {
         secondAccount: false,
         dualTrackSeed: .none,
         recoveryRampSeed: false,
-        focusHistorySeed: false
+        focusHistorySeed: false,
+        yesterdayDoneSeed: false,
+        buddyJoinOutcome: .success,
+        buddyInviteURL: nil,
+        fixedNow: nil,
+        timeZone: nil
     )
 
     static func from(environment env: [String: String]) -> UITestConfig? {
         guard truthy(env["SP_UI_TEST_MODE"]) else { return nil }
+        let timeZone = env["SP_UI_TEST_TIME_ZONE"].flatMap { TimeZone(identifier: $0) }
         return UITestConfig(
             seedAuthenticated: truthy(env["SP_UI_TEST_SEED_AUTH"]),
             resetStore: truthy(env["SP_UI_TEST_RESET_STORE"]),
@@ -103,7 +155,12 @@ struct UITestConfig: Sendable {
             dualTrackSeed: truthy(env["SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE"]) ? .primaryDone
                 : truthy(env["SP_UI_TEST_DUAL_TRACK"]) ? .bothDue : .none,
             recoveryRampSeed: truthy(env["SP_UI_TEST_RECOVERY_RAMP"]),
-            focusHistorySeed: truthy(env["SP_UI_TEST_FOCUS_HISTORY"])
+            focusHistorySeed: truthy(env["SP_UI_TEST_FOCUS_HISTORY"]),
+            yesterdayDoneSeed: truthy(env["SP_UI_TEST_YESTERDAY_DONE"]),
+            buddyJoinOutcome: UITestBuddyJoinOutcome.parse(env["SP_UI_TEST_BUDDY_JOIN_OUTCOME"]),
+            buddyInviteURL: env["SP_UI_TEST_BUDDY_INVITE_URL"].flatMap { $0.isEmpty ? nil : $0 },
+            fixedNow: env["SP_UI_TEST_NOW"].flatMap { BusinessClock.parseInstant($0, timeZone: timeZone) },
+            timeZone: timeZone
         )
     }
 

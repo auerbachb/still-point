@@ -185,7 +185,7 @@ final class HistoryViewModel {
     }
 
     private static func currentLocalIsoDate() -> String {
-        localIsoDateFormatter.string(from: Date())
+        localIsoDateFormatter.string(from: BusinessClock.now)
     }
 
     private static let localIsoDateFormatter: DateFormatter = {

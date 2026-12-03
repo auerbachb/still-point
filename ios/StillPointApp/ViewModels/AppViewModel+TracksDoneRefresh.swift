@@ -25,7 +25,7 @@ extension AppViewModel {
         // #1071: from here until the newest refresh's answer lands, the badge flags
         // are not an answer, so the combine offer waits (web's `tracksDoneTodayKnown`).
         let read = practiceDay.beginTracksDoneRead()
-        let now = Date()
+        let now = BusinessClock.now
         // Resolve yesterday before rolling flags. A nil stamp before 6:00 would
         // otherwise assume the day is finished and credit the new calendar date.
         //
@@ -184,7 +184,7 @@ extension AppViewModel {
         // rather than the refresh's `now`: the rollover is about when the flags
         // are read, and the request may have outlived the hour it left in.
         if !isInSession {
-            practiceDay.applyFailedTracksDoneRead(now: Date(), dualTrack: dualTrackEnabled)
+            practiceDay.applyFailedTracksDoneRead(now: BusinessClock.now, dualTrack: dualTrackEnabled)
         }
         return true
     }

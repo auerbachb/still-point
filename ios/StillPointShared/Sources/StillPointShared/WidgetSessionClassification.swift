@@ -82,7 +82,7 @@ extension WidgetDataStore {
     /// supplies sessions, exactly as for `recentCompletedPracticeDates`.
     public static func recentCompletedStandardDates(
         from sessions: [SessionDTO],
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         calendar: Calendar = .current
     ) -> Set<String> {
         let window = Set(localDayStrings(lastN: historyWindowDays, endingAt: now, calendar: calendar))
@@ -101,7 +101,7 @@ extension WidgetDataStore {
     /// the completion source is split by track (#684).
     public static func recentCompletedPracticeDates(
         from sessions: [SessionDTO],
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         calendar: Calendar = .current
     ) -> (primary: Set<String>, second: Set<String>) {
         let window = Set(localDayStrings(lastN: historyWindowDays, endingAt: now, calendar: calendar))

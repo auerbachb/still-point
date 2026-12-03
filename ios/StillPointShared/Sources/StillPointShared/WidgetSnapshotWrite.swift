@@ -56,7 +56,7 @@ extension WidgetDataStore {
     public static func save(
         _ snapshot: WidgetData,
         ifWriteGeneration expected: Int,
-        now: Date = Date()
+        now: Date = BusinessClock.now
     ) -> SnapshotWriteOutcome {
         let resolution = resolveWrite(
             incoming: snapshot,
@@ -77,7 +77,7 @@ extension WidgetDataStore {
         incoming: WidgetData,
         observedGeneration: Int,
         stored: WidgetData?,
-        now: Date = Date()
+        now: Date = BusinessClock.now
     ) -> (snapshot: WidgetData?, outcome: SnapshotWriteOutcome) {
         let storedGeneration = stored?.writeGeneration ?? 0
         guard storedGeneration != observedGeneration else {
@@ -125,7 +125,7 @@ extension WidgetDataStore {
     public static func merged(
         late: WidgetData,
         onto newer: WidgetData,
-        now: Date = Date()
+        now: Date = BusinessClock.now
     ) -> WidgetData {
         // Another account's history must never cross over — the same check
         // `makeSnapshot` makes before adopting a prior snapshot.

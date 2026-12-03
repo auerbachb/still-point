@@ -71,6 +71,7 @@ struct HomeView: View {
                         .foregroundStyle(Color(SPColor.fg2))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, SPSpacing.s4)
+                        .accessibilityIdentifier("home.buddyInviteError")
                 }
 
                 Spacer().frame(height: SPSpacing.s6)

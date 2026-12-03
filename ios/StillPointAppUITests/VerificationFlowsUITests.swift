@@ -447,4 +447,63 @@ extension StillPointAppUITests {
         XCTAssertEqual(durationLine.label, durationBefore, "Ramped duration changed after a settings save")
         attachScreenshot("754-home-recovery-badge-after", of: app)
     }
+
+    // MARK: - Issue #1204
+
+    private func launchWithEnvironment(_ env: [String: String]) -> XCUIApplication {
+        let app = makeApp(seedAuthenticated: true, resetStore: true)
+        for (key, value) in env { app.launchEnvironment[key] = value }
+        app.launch()
+        return app
+    }
+
+    private func creditedDay(in app: XCUIApplication) -> String? {
+        let marker = app.otherElements["uiTest.creditedDay"]
+        guard marker.waitForExistence(timeout: 30) else { return nil }
+        let settled = NSPredicate(format: "value != %@", "unsettled")
+        let expectation = XCTNSPredicateExpectation(predicate: settled, object: marker)
+        _ = XCTWaiter().wait(for: [expectation], timeout: 30)
+        return marker.value as? String
+    }
+
+    /// Just after local midnight an unfinished previous day is still the open practice
+    /// day; with it finished, the new calendar day starts; at 6:00 it starts either way.
+    @MainActor
+    func testIssue1204_businessClockDecidesTheCreditedDayAtMidnightAndSixAm() throws {
+        let zone = ["SP_UI_TEST_TIME_ZONE": "America/New_York"]
+        let unfinished = launchWithEnvironment(zone.merging(["SP_UI_TEST_NOW": "2026-03-10T00:05:00"]) { $1 })
+        XCTAssertEqual(creditedDay(in: unfinished), "2026-03-09")
+        unfinished.terminate()
+
+        let finished = launchWithEnvironment(zone.merging([
+            "SP_UI_TEST_NOW": "2026-03-10T00:05:00",
+            "SP_UI_TEST_YESTERDAY_DONE": "1",
+        ]) { $1 })
+        XCTAssertEqual(creditedDay(in: finished), "2026-03-10")
+        finished.terminate()
+
+        let sixAm = launchWithEnvironment(zone.merging(["SP_UI_TEST_NOW": "2026-03-10T06:00:00"]) { $1 })
+        XCTAssertEqual(creditedDay(in: sixAm), "2026-03-10")
+    }
+
+    /// An invite the server rejects shows its message on Home; the fake got one join.
+    @MainActor
+    func testIssue1204_expiredInviteShowsAnErrorOnHome() throws {
+        let app = launchWithEnvironment([
+            "SP_UI_TEST_BUDDY_INVITE_URL": "stillpoint://buddy/ui-test-token",
+            "SP_UI_TEST_BUDDY_JOIN_OUTCOME": "expired",
+        ])
+        waitForRoot("home", in: app, failureMessage: "Home screen did not appear")
+        let error = app.staticTexts["home.buddyInviteError"]
+        XCTAssertTrue(error.waitForExistence(timeout: 20), "Expired invite should show an error on Home")
+        XCTAssertEqual(app.otherElements["uiTest.buddyJoinCount"].value as? String, "1")
+    }
+
+    /// A good invite opens the buddy waiting room through the real join path.
+    @MainActor
+    func testIssue1204_successfulInviteOpensTheWaitingRoom() throws {
+        let app = launchWithEnvironment(["SP_UI_TEST_BUDDY_INVITE_URL": "stillpoint://buddy/ui-test-token"])
+        waitForRoot("buddySession", in: app, timeout: 60, failureMessage: "Joining the invite should open the waiting room")
+        XCTAssertEqual(app.otherElements["uiTest.buddyJoinCount"].value as? String, "1")
+    }
 }

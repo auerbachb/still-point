@@ -52,7 +52,7 @@ extension WidgetData {
         return now
     }
 
-    public func isPrimaryCompleteForToday(at now: Date = Date()) -> Bool {
+    public func isPrimaryCompleteForToday(at now: Date = BusinessClock.now) -> Bool {
         guard primaryDoneToday else { return false }
         if WidgetDataStore.isSameLocalDay(lastUpdated, now) { return true }
         return WidgetDataStore.graceKeepsPreviousPracticeDay(
@@ -63,7 +63,7 @@ extension WidgetData {
     }
 
     /// Whether the user has finished today's second-track standard sit (#684).
-    public func isSecondCompleteForToday(at now: Date = Date()) -> Bool {
+    public func isSecondCompleteForToday(at now: Date = BusinessClock.now) -> Bool {
         guard secondDoneToday else { return false }
         if WidgetDataStore.isSameLocalDay(lastUpdated, now) { return true }
         return WidgetDataStore.graceKeepsPreviousPracticeDay(
@@ -75,7 +75,7 @@ extension WidgetData {
 
     /// Whether the user has logged any counted Track One practice today
     /// (primary standard, quick, or breath).
-    public func isPracticeCompleteForToday(at now: Date = Date()) -> Bool {
+    public func isPracticeCompleteForToday(at now: Date = BusinessClock.now) -> Bool {
         guard practiceDoneToday else { return false }
         if WidgetDataStore.isSameLocalDay(lastUpdated, now) { return true }
         return WidgetDataStore.graceKeepsPreviousPracticeDay(
@@ -90,7 +90,7 @@ extension WidgetData {
     /// day. On a two-a-day schedule, finishing either session preserves
     /// continuity; only a day with zero sits breaks the streak. A partial day
     /// counts exactly like a full day — one day is one unit.
-    public func isDayKeptToday(at now: Date = Date()) -> Bool {
+    public func isDayKeptToday(at now: Date = BusinessClock.now) -> Bool {
         isPracticeCompleteForToday(at: now) || isSecondCompleteForToday(at: now)
     }
 
@@ -103,7 +103,7 @@ extension WidgetData {
     /// #671 reads the streak off exactly this row: on a two-a-day schedule the
     /// two rendered rows show, between them, precisely the days this union row
     /// marks, so "the run the row draws" is well-defined for both layouts.
-    public func weekMarks(now: Date = Date(), calendar: Calendar = .current) -> [WidgetDayMark] {
+    public func weekMarks(now: Date = BusinessClock.now, calendar: Calendar = .current) -> [WidgetDayMark] {
         let anchor = practiceDisplayInstant(now: now, calendar: calendar)
         return weekMarks(
             completed: completedDayUnion,
@@ -118,7 +118,7 @@ extension WidgetData {
     /// which individual session was hit and which was missed.
     public func weekMarks(
         for track: Track,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         calendar: Calendar = .current
     ) -> [WidgetDayMark] {
         let anchor = practiceDisplayInstant(now: now, calendar: calendar)
@@ -167,7 +167,7 @@ extension WidgetData {
     /// Mirrors exactly what `weekMarks(now:)` decides — the union of both tracks
     /// under the #684 day-credit rule — so streak derivation and the rendered
     /// row(s) can never disagree about today (#671).
-    public func isTodayMarkedDone(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+    public func isTodayMarkedDone(now: Date = BusinessClock.now, calendar: Calendar = .current) -> Bool {
         completedDayUnion.contains(WidgetDataStore.localDayString(now, calendar: calendar))
             || isDayKeptToday(at: now)
     }

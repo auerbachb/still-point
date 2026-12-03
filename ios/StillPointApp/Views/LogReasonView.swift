@@ -100,7 +100,7 @@ struct LogReasonView: View {
 
     @State private var vm = LogReasonViewModel()
 
-    private var today: String { WidgetDataStore.localDayString(Date()) }
+    private var today: String { WidgetDataStore.localDayString(BusinessClock.now) }
     private var yesterday: String { SessionCalendar.addDays(toIsoDate: today, deltaDays: -1) }
     private var isYesterday: Bool { targetDate == yesterday }
     private var dayLabel: String {

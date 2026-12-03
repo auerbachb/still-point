@@ -45,7 +45,7 @@ extension WidgetDataStore {
         secondDoneToday: Bool,
         practiceDoneToday: Bool,
         primaryStandardDoneToday: Bool = false,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         flagsAsOf: Date? = nil,
         previous: WidgetData? = nil,
         completedPracticeDates: Set<String>? = nil,
@@ -216,7 +216,7 @@ extension WidgetDataStore {
         primaryDoneToday: Bool,
         sessions: [SessionDTO],
         serverStreak: Int,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         previous: WidgetData? = nil
     ) -> WidgetData {
         // #684: one completed-date set per track, so each weekday row is
@@ -282,7 +282,7 @@ extension WidgetDataStore {
     /// The old rollover branch zeroed the streak whenever the previous snapshot's
     /// `practiceDoneToday` was false, wiping an intact streak the history plainly
     /// showed.
-    public static func normalizedForDisplay(_ data: WidgetData, now: Date = Date()) -> WidgetData {
+    public static func normalizedForDisplay(_ data: WidgetData, now: Date = BusinessClock.now) -> WidgetData {
         guard data.isLoggedIn else { return data }
 
         let requiredSitsComplete = data.dualTrackEnabled

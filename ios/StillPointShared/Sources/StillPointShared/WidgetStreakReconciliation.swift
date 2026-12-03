@@ -17,14 +17,14 @@ extension WidgetData {
     /// row is the union of the two rendered rows, matching the day-credit rule.
     /// Bounded by the 7-day window; `streak` may legitimately exceed it (see
     /// `serverStreak`), but can never fall below it.
-    public func weekRowStreak(now: Date = Date(), calendar: Calendar = .current) -> Int {
+    public func weekRowStreak(now: Date = BusinessClock.now, calendar: Calendar = .current) -> Int {
         WidgetData.rowRun(in: weekMarks(now: now, calendar: calendar))
     }
 
     /// True when `weekRowStreak` runs off the oldest column of the row, i.e. the
     /// row cannot see where the streak actually began. Only then may a larger
     /// `streak` be shown without contradicting the row.
-    public func weekRowStreakReachesWindowEdge(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+    public func weekRowStreakReachesWindowEdge(now: Date = BusinessClock.now, calendar: Calendar = .current) -> Bool {
         let marks = weekMarks(now: now, calendar: calendar)
         let run = WidgetData.rowRun(in: marks)
         guard run > 0 else { return false }
@@ -56,7 +56,7 @@ extension WidgetDataStore {
     public static func historyStreak(
         completedDates: [String],
         practiceDoneToday: Bool = false,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         calendar: Calendar = .current
     ) -> Int {
         historyRun(
@@ -93,7 +93,7 @@ extension WidgetDataStore {
         serverStreak: Int?,
         serverStreakDate: String?,
         carriedStreak: Int? = nil,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         calendar: Calendar = .current
     ) -> Int {
         let days = windowDays(now: now, calendar: calendar)
@@ -200,7 +200,7 @@ extension WidgetDataStore {
         userId: String,
         dayKeptToday: Bool,
         previous: WidgetData?,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         completedDays: Set<String> = [],
         standardDays: Set<String> = [],
         serverStreak: Int? = nil,

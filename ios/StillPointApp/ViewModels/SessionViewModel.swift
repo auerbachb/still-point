@@ -376,9 +376,9 @@ final class SessionViewModel {
         dateFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateFormatter.calendar = Calendar(identifier: .gregorian)
         if pinnedSessionDate == nil {
-            pinnedSessionDate = sessionDate ?? dateFormatter.string(from: Date())
+            pinnedSessionDate = sessionDate ?? dateFormatter.string(from: BusinessClock.now)
         }
-        let creditedDate = pinnedSessionDate ?? dateFormatter.string(from: Date())
+        let creditedDate = pinnedSessionDate ?? dateFormatter.string(from: BusinessClock.now)
 
         let request = CreateSessionRequest(
             dayNumber: dayNumber,

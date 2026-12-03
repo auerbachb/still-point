@@ -52,7 +52,7 @@ public enum SessionCalendar {
     }
 
     public static func utcTodayIsoDate() -> String {
-        isoFormatter.string(from: Date())
+        isoFormatter.string(from: BusinessClock.now)
     }
 
     /// Local wall-clock hour at which an unfinished practice day closes.
@@ -75,7 +75,7 @@ public enum SessionCalendar {
     }
 
     /// `YYYY-MM-DD` for `now` in `calendar`'s time zone, shifted by `offsetDays`.
-    public static func localIsoDate(now: Date = Date(), offsetDays: Int = 0, calendar: Calendar = .current) -> String {
+    public static func localIsoDate(now: Date = BusinessClock.now, offsetDays: Int = 0, calendar: Calendar = .current) -> String {
         let gregorian = gregorian(matching: calendar)
         let day = gregorian.date(byAdding: .day, value: offsetDays, to: now) ?? now
         let year = gregorian.component(.year, from: day)
@@ -88,7 +88,7 @@ public enum SessionCalendar {
     /// calendar day stays open. At 6:00 the new calendar day begins either way.
     public static func effectiveLocalIsoDate(
         previousDayComplete: Bool,
-        now: Date = Date(),
+        now: Date = BusinessClock.now,
         calendar: Calendar = .current
     ) -> String {
         let gregorian = gregorian(matching: calendar)

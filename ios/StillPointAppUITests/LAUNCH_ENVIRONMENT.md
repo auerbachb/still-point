@@ -45,18 +45,41 @@ Add a new knob as one row in the table that fits, naming the issue that added it
 
 ## Account state (#1199)
 
-These replace the persisted store with a fixture in the named state, so the seed applies on every launch. They're counted back from the practice day (the device clock, with the 6:00 grace rule), and the store's `me()` answers with the seeded recovery ramp. They don't seed a clock or buddy invites; see the open follow-up in the PR.
+These replace the persisted store with a fixture in the named state, so the seed applies on every launch. They're counted back from the practice day (the device clock, with the 6:00 grace rule), and the store's `me()` answers with the seeded recovery ramp. The clock and buddy-invite seeds are below (#1204).
 
 | Key | Effect |
 |-----|--------|
 | `SP_UI_TEST_DUAL_TRACK=1` | Dual-track account past the fork (day 56) with both tracks due: Track Two on, no sit today, one Track One and one Track Two sit yesterday. |
 | `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` | As above with a completed Track One sit today, so only Track Two is due. Wins over `SP_UI_TEST_DUAL_TRACK`. |
 | `SP_UI_TEST_RECOVERY_RAMP=1` | Active recovery ramp (step 2 of 3) back to the open day: day 3, or day 56 with dual track. The last completed Track One sit is four days back, so it reads as a missed-day gap. |
+| `SP_UI_TEST_YESTERDAY_DONE=1` | #1204: single-track account (day 3) with completed Track One sits yesterday and the day before. Pair it with `SP_UI_TEST_NOW` to open at a known time of day. |
 | `SP_UI_TEST_FOCUS_HISTORY=1` | Three completed web-logged focus sessions over the last three days, numbered from focus day 1: reading, writing, and one with no category. |
 
 With `SP_UI_TEST_DUAL_TRACK=1` or `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` (exactly `1`), Home also shows the "Combine today's sits" action when the account is offered it (#1215). Every other UI-test launch still hides it, as before, so it cannot push the Begin buttons off screen in existing tests. No new flag: the seeds above are the switch.
 
 The seed code is `UITestStore+StateSeeds.swift` in `StillPointShared`. It is read only when `SP_UI_TEST_MODE=1`, the same guard as every other `SP_UI_TEST_*` flag.
+
+## Business clock (#1204)
+
+Business dates (the practice day, the 6:00 grace cutoff, History's today, widget snapshot days) read `BusinessClock`. Unset, it is the system clock, so production is unchanged. Timers, audio, network and scheduling keep real time.
+
+| Key | Effect |
+|-----|--------|
+| `SP_UI_TEST_NOW=<ISO 8601>` | Starts the clock at this instant (`2026-03-10T00:05:00-04:00`, or with no offset, read in `SP_UI_TEST_TIME_ZONE`). It then advances in real time, so a sit still runs its real length. Use `T00:05:00` for just after local midnight and `T06:00:00` for the cutoff. |
+| `SP_UI_TEST_TIME_ZONE=<identifier>` | Zone local days are read in (`America/New_York`). Applied once at app launch. An unknown identifier is ignored. |
+
+The `uiTest.creditedDay` marker shows the practice day a sit would be stored on right now, or `unsettled` until the account loads. The widget extension keeps the real clock; only the app's snapshot writes follow `SP_UI_TEST_NOW`.
+
+## Buddy invites (#1204)
+
+In UI-test mode the buddy API is a fake (`UITestAPIStore+Buddy.swift`): join, snapshot, ready, leave and cancel work against one waiting-room session with no network. Create, start, meeting token, record-personal-session and the calendars fail with a 501 "not available in the UI-test fake", so they never reach production.
+
+| Key | Effect |
+|-----|--------|
+| `SP_UI_TEST_BUDDY_INVITE_URL=<url>` | The app receives this link once at launch through `handleIncomingURL`, as a tapped link would. Signed out, the real path holds it until sign-in. |
+| `SP_UI_TEST_BUDDY_JOIN_OUTCOME=<outcome>` | `success` (default), `noNetwork` (every join is transient), `noNetworkOnce` (first join transient, then success), `invalid` (404), `expired` (409), `used` (409), `notFriends` (403). Case-insensitive; unknown is `success`. |
+
+The error text shows on Home as `home.buddyInviteError`; a joined invite opens the waiting room (`root.currentView.buddySession`); `uiTest.buddyJoinCount` is how many joins the fake received.
 
 ## Account switching
 

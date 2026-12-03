@@ -50,7 +50,7 @@ extension AppViewModel {
         if PracticeCompletionFlags.raised(sessionType: sessionType, track: track).isEmpty { return }
         // Rolls the flags over first, then raises this sit's own; see
         // `PracticeDayState.recordCompletion` for why the order matters.
-        let now = Date()
+        let now = BusinessClock.now
         for credit in Self.completionCredits(sessionType: sessionType, track: track, combined: combined) {
             practiceDay.recordCompletion(
                 sessionType: credit.sessionType,
