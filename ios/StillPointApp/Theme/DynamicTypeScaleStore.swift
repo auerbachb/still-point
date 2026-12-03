@@ -144,7 +144,7 @@ struct ReflowRow<Label: View, Trailing: View>: View {
                 Spacer(minLength: spacing)
                 trailing()
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .leading, spacing: SPSpacing.s1) {
                 label()

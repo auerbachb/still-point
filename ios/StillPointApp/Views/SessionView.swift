@@ -714,8 +714,8 @@ struct SessionView: View {
             controlPanel
                 .opacity(secondaryChromeDimmed ? 0.32 : 1)
                 .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
-            if explainerScrollsWithControls {
-                trackingUnlockExplainer
+            if pinnedChromeScrolls {
+                pinnedChromeContent
             }
         }
         .background(
@@ -736,14 +736,8 @@ struct SessionView: View {
         // measuring background below never attaches, and `pinnedChromeHeight`
         // keeps its estimate or its last value. An empty VStack measures 0.
         VStack(spacing: 0) {
-            if sessionInProgress {
-                // #526: show hold cluster only when unlocked and not hidden by the user.
-                if appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster {
-                    thumbReachHoldControls
-                } else if !appVM.trackingControlPrefsManager.trackingControlsUnlocked
-                            && !explainerScrollsWithControls {
-                    trackingUnlockExplainer
-                }
+            if !pinnedChromeScrolls {
+                pinnedChromeContent
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -758,14 +752,23 @@ struct SessionView: View {
         }
     }
 
-    /// #1254: the unlock explainer is plain text. At accessibility sizes it
-    /// runs to a third of the screen, so it joins the scrolling controls
-    /// instead of pinning and squeezing them. Needs no thumb reach.
-    private var explainerScrollsWithControls: Bool {
-        dynamicTypeSize.isAccessibilitySize
-            && sessionInProgress
-            && !appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster
-            && !appVM.trackingControlPrefsManager.trackingControlsUnlocked
+    /// #1254: the hold row and the unlock explainer are stacked, large text at
+    /// accessibility sizes. Pinned they would take half the screen and leave the
+    /// session controls no room to scroll, so they join the scrolling controls.
+    private var pinnedChromeScrolls: Bool {
+        dynamicTypeSize.isAccessibilitySize && sessionInProgress
+    }
+
+    @ViewBuilder
+    private var pinnedChromeContent: some View {
+        if sessionInProgress {
+            // #526: show hold cluster only when unlocked and not hidden by the user.
+            if appVM.trackingControlPrefsManager.showDistractionHyperfocusCluster {
+                thumbReachHoldControls
+            } else if !appVM.trackingControlPrefsManager.trackingControlsUnlocked {
+                trackingUnlockExplainer
+            }
+        }
     }
 
     private var chromeMarker: some View {

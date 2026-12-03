@@ -141,7 +141,7 @@ struct UsernameEditView: View {
                 usernameValue
                 usernameEditButton
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .leading, spacing: SPSpacing.s1) {
                 usernameLabel
@@ -151,7 +151,7 @@ struct UsernameEditView: View {
                     usernameEditButton
                 }
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .leading, spacing: SPSpacing.s1) {
                 usernameLabel

@@ -63,6 +63,25 @@ final class DynamicTypeReflowUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsUsernameRowStaysPinnedToEdgesAtDefaultSize() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, forceSettingsTab: true)
+        app.launch()
+
+        waitForRoot("home", in: app, timeout: launchTimeout, failureMessage: "Authenticated shell did not appear")
+        XCTAssertTrue(app.staticTexts["settings.title"].waitForExistence(timeout: 8))
+
+        let editButton = app.buttons["settings.usernameEditButton"]
+        let usernameLabel = app.staticTexts["Username"]
+        XCTAssertTrue(editButton.waitForExistence(timeout: 8))
+        let window = app.windows.firstMatch.frame
+
+        // One line, label at the leading edge and Edit at the trailing edge.
+        XCTAssertEqual(usernameLabel.frame.midY, editButton.frame.midY, accuracy: 20)
+        XCTAssertLessThan(usernameLabel.frame.minX, window.minX + window.width * 0.2)
+        XCTAssertGreaterThan(editButton.frame.maxX, window.maxX - window.width * 0.2)
+    }
+
+    @MainActor
     func testSessionControlsStayReachableAtLargestAccessibilitySize() throws {
         let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600, forceStartSession: true)
         launchAtLargestAccessibilitySize(app)
@@ -90,6 +109,11 @@ final class DynamicTypeReflowUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, identifier)
             XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, identifier)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(identifier) keeps its 44pt tap target")
+            // #1254: the action pills reach the one-column fallback instead of
+            // squeezing their labels into 2x2 cells.
+            if identifier != "session.abandonButton" {
+                XCTAssertGreaterThan(button.frame.width, window.width * 0.8, "\(identifier) should span the width at AX5")
+            }
         }
     }
 }
