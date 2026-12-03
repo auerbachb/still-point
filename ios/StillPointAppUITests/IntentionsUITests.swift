@@ -1,0 +1,68 @@
+import XCTest
+
+extension StillPointAppUITests {
+    @MainActor
+    func testIntentionsCreateSelectNoteAndBegin() throws {
+        let app = try prepareIntention(failNotes: false)
+        let note = app.textViews["intentionStart.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        note.tapAndType("Pause before snapping", in: app)
+        dismissKeyboardIfPresent(in: app)
+        let begin = app.buttons["intentionStart.begin"]
+        scrollElementAboveKeyboard(begin, in: app)
+        tap(begin, thenWaitForRoot: "session", in: app)
+    }
+
+    @MainActor
+    func testIntentionsFailedNoteCanBeginWithoutSaving() throws {
+        let app = try prepareIntention(failNotes: true)
+        let note = app.textViews["intentionStart.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        note.tapAndType("A note to retry", in: app)
+        dismissKeyboardIfPresent(in: app)
+        let save = app.buttons["intentionStart.begin"]
+        scrollElementAboveKeyboard(save, in: app)
+        tapByStableCenter(save, in: app)
+        XCTAssertTrue(app.staticTexts["intentionStart.error"].waitForExistence(timeout: 8))
+        XCTAssertEqual(note.value as? String, "A note to retry")
+        let skip = app.buttons["intentionStart.skipNote"]
+        scrollElementAboveKeyboard(skip, in: app)
+        tap(skip, thenWaitForRoot: "session", in: app)
+    }
+
+    @MainActor
+    private func prepareIntention(failNotes: Bool) throws -> XCUIApplication {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600, timerMultiplier: 0.05)
+        app.launchEnvironment["SP_UI_TEST_INTENTION_NOTE_FAILURE"] = failNotes ? "1" : "0"
+        app.launch()
+        waitForRoot("home", in: app, failureMessage: "Home did not open")
+        let intentions = app.buttons["home.intentionsButton"]
+        scrollElementAboveTabBar(intentions, in: app)
+        tapByStableCenter(intentions, in: app)
+        let title = app.textFields["intentions.title"]
+        // An axis-enabled TextField may be exposed as a text view by iOS.
+        let titleEditor = title.waitForExistence(timeout: 5) ? title : app.textViews["intentions.title"]
+        XCTAssertTrue(titleEditor.waitForExistence(timeout: 5))
+        titleEditor.tapAndType("Build self-control", in: app)
+        dismissKeyboardIfPresent(in: app)
+        let save = app.buttons["intentions.save"]
+        tapByStableCenter(save, in: app)
+        let select = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "intentions.select.")).firstMatch
+        XCTAssertTrue(select.waitForExistence(timeout: 8))
+        if !select.isHittable { app.swipeUp() }
+        tapByStableCenter(select, in: app)
+        XCTAssertTrue(app.buttons["Shown on Home"].waitForExistence(timeout: 8))
+        tapByStableCenter(app.buttons["Done"], in: app)
+        XCTAssertTrue(app.otherElements["home.intentionBanner"].waitForExistence(timeout: 8))
+        for _ in 0..<5 {
+            let begin = app.buttons["home.beginButton"]
+            if begin.isHittable, begin.frame.maxY < app.tabBars.firstMatch.frame.minY {
+                tapByStableCenter(begin, in: app)
+                return app
+            }
+            app.swipeDown()
+        }
+        XCTFail("Begin did not become visible")
+        return app
+    }
+}

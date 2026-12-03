@@ -113,3 +113,10 @@ Used when the auth screen is shown:
 
 - Email: `ios.fixture@stillpoint.test`
 - Password: `stillpoint-pass`
+
+### Intention note failure
+
+`SP_UI_TEST_INTENTION_NOTE_FAILURE=1` refuses note saves in the in-memory intention
+API. `IntentionsUITests.swift` creates/selects a goal through the real native UI,
+then verifies that a failed note remains editable and beginning without saving is
+an explicit action. The fake is account-keyed and never contacts Telegram.

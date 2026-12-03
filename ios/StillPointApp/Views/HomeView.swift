@@ -4,6 +4,10 @@ import StillPointShared
 struct HomeView: View {
     let appVM: AppViewModel
 
+    @State private var showIntentions = false
+    @State private var activeIntention: IntentionDTO?
+    @State private var intentionOwner: String?
+    @State private var intentionGeneration: Int?
     @State private var breatheAnimation = false
     @State private var showAppGateOnboarding = false
     /// #240: dismiss the fork prompt for this session (may reappear on a later visit).
@@ -32,6 +36,17 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: SPSpacing.s5) {
                 welcomeHeader
+
+                if intentionOwner == appVM.currentUser?.id, intentionGeneration == appVM.authGeneration, let activeIntention {
+                    VStack(spacing: SPSpacing.s2) {
+                        Text("YOUR INTENTION").font(SPFont.mono(11)).foregroundStyle(Color(SPColor.fg3))
+                        Text(activeIntention.title).font(SPFont.serifItalic(22, weight: .light)).multilineTextAlignment(.center)
+                        Button("Change intention") { showIntentions = true }.frame(minHeight: 44)
+                    }
+                    .frame(maxWidth: .infinity).padding(SPSpacing.s4).homeCardChrome()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("home.intentionBanner")
+                }
 
                 Spacer().frame(height: SPSpacing.s4)
 
@@ -65,6 +80,10 @@ struct HomeView: View {
 
                 sessionActions
 
+                Button("Intentions") { showIntentions = true }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("home.intentionsButton")
+
                 if let inviteError = appVM.buddyInviteError {
                     Text(inviteError)
                         .font(SPFont.mono(12))
@@ -89,9 +108,26 @@ struct HomeView: View {
         .onAppear {
             maybePresentAppGateOnboarding()
         }
+        .task(id: appVM.authGeneration) { await loadActiveIntention() }
+        .sheet(isPresented: $showIntentions, onDismiss: { Task { await loadActiveIntention() } }) {
+            IntentionsView(appVM: appVM).id(appVM.authGeneration)
+        }
         .sheet(isPresented: $showAppGateOnboarding) {
             AppGateOnboardingSheet(appVM: appVM, isPresented: $showAppGateOnboarding)
         }
+    }
+
+    private func loadActiveIntention() async {
+        activeIntention = nil; intentionOwner = nil; intentionGeneration = nil
+        guard let ownerId = appVM.currentUser?.id else { return }
+        let generation = appVM.authGeneration
+        do {
+            let response = try await APIClient.shared.getActiveIntention(ownerId: ownerId)
+            guard !Task.isCancelled, appVM.currentUser?.id == ownerId, appVM.authGeneration == generation else { return }
+            activeIntention = response.selected
+            intentionOwner = ownerId
+            intentionGeneration = generation
+        } catch { /* A missing banner never prevents starting a sit. */ }
     }
 
     @ViewBuilder

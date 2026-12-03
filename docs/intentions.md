@@ -66,6 +66,15 @@ Browser checks use the repository API fixture for selection, settings, notes and
 account-adoption races. A live Telegram bot, real APNs/Web Push credentials, and
 device delivery are separate checks; mocks do not establish them.
 
-The initial web/API implementation does not add a native iOS intention editor or
-pre-session banner. Those remain a #1219 parity step; iOS push delivery already
-uses the shared server reminder path once the account configures its intention.
+Native iOS exposes Intentions from Home, with the same editor, selection, reminder
+settings, private Telegram linking and recent notes. The selected title appears
+on Home. Standard, quick, combined and breath-counting starts offer the optional
+note before entering the timer. Loading failures still allow a sit; a failed note
+requires retrying or explicitly beginning without saving it. Starts are scoped
+to the account, identity generation, source route and tab. Client requests also
+check the shared credential owner before sending and after receiving a response,
+so an iPad scene cannot mutate goals under another scene's account.
+
+Native UI tests create/select a goal and exercise both saved and refused notes;
+the account-keyed fake never calls a live bot. Simulator results do not establish
+real-device push delivery or live Telegram webhook configuration.

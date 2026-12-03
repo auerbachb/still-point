@@ -49,6 +49,13 @@ struct RootView: View {
                 uiTestMarkers
             }
         }
+        .sheet(item: $appVM.intentionStartRequest) { request in
+            IntentionStartView(appVM: appVM, request: request)
+                .id(request.id)
+        }
+        .onChange(of: appVM.authGeneration) { _, _ in appVM.intentionStartRequest = nil }
+        .onChange(of: appVM.currentView) { _, _ in appVM.intentionStartRequest = nil }
+        .onChange(of: appVM.selectedTab) { _, _ in appVM.intentionStartRequest = nil }
         .onReceive(NotificationCenter.default.publisher(for: UITestSettingsRequests.didRecord)) { note in
             guard let count = note.userInfo?[UITestSettingsRequests.countKey] as? Int else { return }
             // Each post carries the running total, so the largest one seen is the count.

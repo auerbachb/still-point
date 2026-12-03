@@ -454,6 +454,66 @@ public actor APIClient {
         _ = try await executeRaw(request)
     }
 
+    // MARK: - Personal intentions (#1219)
+
+    public func getIntentions(ownerId: String) async throws -> IntentionStateDTO {
+        try await intentionRequest(method: "GET", path: "/api/intentions", ownerId: ownerId)
+    }
+
+    public func getActiveIntention(ownerId: String) async throws -> ActiveIntentionDTO {
+        try await intentionRequest(method: "GET", path: "/api/intentions/active", ownerId: ownerId)
+    }
+
+    public func saveIntention(id: String?, value: IntentionWrite, ownerId: String) async throws {
+        let path = try intentionPath(id)
+        let _: IntentionWriteResponse = try await intentionRequest(method: id == nil ? "POST" : "PATCH", path: path, body: JSONEncoder().encode(value), ownerId: ownerId)
+    }
+
+    public func archiveIntention(id: String, archived: Bool, ownerId: String) async throws {
+        let _: IntentionWriteResponse = try await intentionRequest(method: "PATCH", path: intentionPath(id), body: JSONEncoder().encode(["archived": archived]), ownerId: ownerId)
+    }
+
+    public func saveIntentionPreferences(_ prefs: IntentionPreferencesDTO, ownerId: String) async throws {
+        let _: IntentionPreferencesResponse = try await intentionRequest(method: "PUT", path: "/api/intentions/preferences", body: JSONEncoder().encode(prefs), ownerId: ownerId)
+    }
+
+    public func saveIntentionNote(intentionId: String, body: String, ownerId: String) async throws {
+        let _: IntentionNoteResponse = try await intentionRequest(method: "POST", path: intentionPath(intentionId) + "/notes", body: JSONEncoder().encode(["body": body]), ownerId: ownerId)
+    }
+
+    public func connectIntentionTelegram(ownerId: String) async throws -> TelegramIntentionLink {
+        try await intentionRequest(method: "POST", path: "/api/intentions/telegram", ownerId: ownerId)
+    }
+
+    public func disconnectIntentionTelegram(ownerId: String) async throws {
+        let _: IntentionDisconnectResponse = try await intentionRequest(method: "DELETE", path: "/api/intentions/telegram", ownerId: ownerId)
+    }
+
+    private func intentionPath(_ id: String?) throws -> String {
+        guard let id else { return "/api/intentions" }
+        guard UUID(uuidString: id) != nil else { throw APIError(status: 400, message: "Invalid intention") }
+        return "/api/intentions/\(id)"
+    }
+
+    /// Guard both request construction and response delivery against a shared
+    /// credential change, including a scene whose currentUser has not caught up.
+    private func intentionRequest<T: Decodable>(method: String, path: String, body: Data? = nil, ownerId: String) async throws -> T {
+        if let uiTestAPIStore {
+            let data = try await uiTestAPIStore.intentionRequest(method: method, path: path, body: body, ownerId: ownerId)
+            return try JSONDecoder().decode(T.self, from: data)
+        }
+        let owner = CredentialOwner.shared.snapshot
+        guard owner.accountId == ownerId else { throw CancellationError() }
+        var request = makeRequest(method: method, path: path)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 10
+        request.httpBody = body
+        guard CredentialOwner.shared.isCurrent(owner) else { throw CancellationError() }
+        let (data, _) = try await executeRaw(request)
+        guard CredentialOwner.shared.isCurrent(owner), !Task.isCancelled else { throw CancellationError() }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
     // MARK: - Failure reasons
 
     public func getFailureReason(date: String) async throws -> FailureReasonLookupDTO {
@@ -821,3 +881,8 @@ struct APIClientSignOutTransport: SignOutTransport {
         }
     }
 }
+
+private struct IntentionWriteResponse: Decodable { let intention: IntentionDTO }
+private struct IntentionPreferencesResponse: Decodable { let preferences: IntentionPreferencesDTO }
+private struct IntentionNoteResponse: Decodable { let note: IntentionNoteDTO }
+private struct IntentionDisconnectResponse: Decodable { let disconnected: Bool }
