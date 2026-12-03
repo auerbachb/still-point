@@ -358,6 +358,88 @@ extension StillPointAppUITests {
         )
     }
 
+    /// Issue #1076 scenario 3: a combined sit finished while offline queues, syncs once
+    /// on reconnect, and advances both tracks' counters once.
+    ///
+    /// The real offline queue and sync coordinator run unmodified. The only seam is the
+    /// network edge: `SP_UI_TEST_FORCE_CREATE_SESSION_FAILURE` makes the fake backend's
+    /// `createSession` fail as a dead network does (#875). "Reconnect" is a relaunch
+    /// without that flag and without any seed flag or store reset, so the persisted fake
+    /// backend and the persisted queue file carry over and the app's launch-time
+    /// `flushOfflineQueue` uploads the queued sit.
+    @MainActor
+    func testIssue1076_combinedSitFinishedOfflineQueuesThenSyncsOnceOnReconnect() throws {
+        let offline = makeApp(
+            seedAuthenticated: true,
+            resetStore: true,
+            sessionSeconds: 10,
+            timerMultiplier: 2.0,
+            forceCreateSessionFailure: true
+        )
+        offline.launchEnvironment["SP_UI_TEST_DUAL_TRACK"] = "1"
+        offline.launch()
+        let dayNumbersBefore = startCombinedSitAndReturnDayNumbers(offline)
+        XCTAssertEqual(dayNumbersBefore.count, 2, "Expected a day number per track card: \(dayNumbersBefore)")
+
+        let completionRoot = offline.otherElements["root.currentView.completion"]
+        XCTAssertTrue(completionRoot.waitForExistence(timeout: 90), "Combined sit did not reach its natural completion")
+        XCTAssertTrue(offline.staticTexts["completion.dayTitle"].waitForExistence(timeout: 8))
+        // Queued, not synced: a sit pending sync has no server row, so the mood ratings
+        // are hidden (#875), where a synced sit shows them.
+        XCTAssertTrue(
+            offline.textViews["completion.endNoteEditor"].waitForExistence(timeout: 8),
+            "The note stays on a queued sit's completion screen"
+        )
+        XCTAssertEqual(moodRatingCells(in: offline).count, 0, "Mood ratings shown on a sit queued offline")
+        attachScreenshot("1076-offline-completion-queued", of: offline)
+        let returnButton = offline.buttons["completion.returnButton"]
+        scrollElementIntoVisibleFrame(returnButton, in: offline, maxSwipes: 8)
+        XCTAssertTrue(tapByStableCenter(returnButton, in: offline, timeout: 12))
+        waitForRoot("home", in: offline, failureMessage: "Home did not return after the offline sit", assertColdStart: false)
+        attachScreenshot("1076-offline-home-pending", of: offline)
+        terminateAppReliably(offline)
+
+        // Reconnect: the same persisted store and queue, the network edge no longer failing.
+        let online = makeApp(
+            seedAuthenticated: true,
+            resetStore: false,
+            sessionSeconds: 10,
+            timerMultiplier: 2.0,
+            forceCreateSessionFailure: false
+        )
+        online.launch()
+        waitForRoot("home", in: online, failureMessage: "Home did not appear after reconnecting", assertColdStart: false)
+        let doneBadges = online.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "DONE TODAY"))
+        XCTAssertTrue(
+            doneBadges.firstMatch.waitForExistence(timeout: 20),
+            "The queued sit did not sync on reconnect"
+        )
+        XCTAssertEqual(doneBadges.count, 2, "Both tracks should read done today after the sync")
+        // The day numbers refresh from a separate account read that can land after the
+        // DONE TODAY badges, so wait (bounded) for them instead of reading once.
+        let expectedDayNumbers = dayNumbersBefore.map { String((Int($0) ?? -2) + 1) }
+        let numbersAdvanced = NSPredicate { _, _ in self.homeDayNumbers(in: online) == expectedDayNumbers }
+        let numbersResult = XCTWaiter().wait(
+            for: [XCTNSPredicateExpectation(predicate: numbersAdvanced, object: nil)],
+            timeout: 15
+        )
+        XCTAssertEqual(
+            numbersResult, .completed,
+            "Each day number should advance exactly once: \(dayNumbersBefore) -> \(homeDayNumbers(in: online))"
+        )
+        XCTAssertFalse(online.buttons["home.combineButton"].exists, "Action should be gone once both tracks are done")
+        attachScreenshot("1076-reconnected-home", of: online)
+
+        openTab(identifier: "tab.progress", in: online, waitingFor: online.staticTexts["history.title"])
+        openHistoryJourneyView(in: online)
+        let combinedRows = online.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS[c] %@", "history.session.", "Combined")
+        )
+        XCTAssertTrue(combinedRows.firstMatch.waitForExistence(timeout: 10), "History should show the synced combined sit")
+        XCTAssertEqual(combinedRows.count, 1, "The queued sit should upload exactly once: \(combinedRows.allElementsBoundByIndex.map(\.label))")
+        attachScreenshot("1076-reconnected-history", of: online)
+    }
+
     // MARK: - Issue #949
 
     /// Issue #949 box 1 (History half): web-logged focus sessions show as "Focus ·

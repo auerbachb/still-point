@@ -160,6 +160,9 @@ struct UITestStoreStateSeedsTests {
         #expect(focus.contains { $0.focusCategory == .writing })
         #expect(focus.contains { $0.focusCategory == .listening && $0.actualTime == 900 })
         #expect(focus.contains { $0.focusCategory == nil })
+        // The goal counter follows the seeded history: four sits done, day 5 is next.
+        #expect(store.user.focusActivityDay == 5)
+        #expect(Self.seeded().user.focusActivityDay == 1)
     }
 
     // MARK: - Config parse
