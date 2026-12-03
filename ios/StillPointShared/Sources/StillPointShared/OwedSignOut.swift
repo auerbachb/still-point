@@ -121,7 +121,6 @@ public actor SignOutCoordinator {
             return
         }
         draining = true
-        defer { draining = false }
         repeat {
             rerun = false
             if let owed = current() {
@@ -135,6 +134,9 @@ public actor SignOutCoordinator {
                 }
             }
         } while rerun
+        // Released before the logout await: a drain arriving during it must run its
+        // own loop, not set `rerun` for a loop that has already exited.
+        draining = false
         if let endingSession { await sendLogout(endingSession) }
     }
 

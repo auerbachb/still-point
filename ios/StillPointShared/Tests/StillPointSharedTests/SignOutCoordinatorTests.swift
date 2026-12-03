@@ -29,6 +29,7 @@ struct SignOutCoordinatorTests {
         private var recordedUnregisters: [OwedSignOut] = []
         private var recordedLogouts: [CapturedSession] = []
         var onUnregister: (@Sendable () async -> Void)?
+        var onLogout: (@Sendable () async -> Void)?
 
         var unregisters: [OwedSignOut] { lock.lock(); defer { lock.unlock() }; return recordedUnregisters }
         var logouts: [CapturedSession] { lock.lock(); defer { lock.unlock() }; return recordedLogouts }
@@ -44,6 +45,7 @@ struct SignOutCoordinatorTests {
 
         func serverLogout(_ session: CapturedSession) async throws {
             lock.lock(); recordedLogouts.append(session); lock.unlock()
+            await onLogout?()
             try logoutResult.get()
         }
     }
@@ -206,6 +208,28 @@ struct SignOutCoordinatorTests {
         await coordinator.drain(endingSession: sessionA)
 
         #expect(transport.unregisters == [owed(sessionA)])
+    }
+
+    /// A sign-out that arrives while the previous drain is awaiting its server
+    /// logout still gets its unregister sent.
+    @Test func testSignOutDuringTheLogoutAwaitIsNotDropped() async {
+        let store = MemoryStore(), transport = FakeTransport()
+        let coordinator = SignOutCoordinator(store: store, transport: transport)
+        await coordinator.record(owed(sessionA))
+        let first = Once()
+        let newer = owed(sessionB)
+        let sessionBCopy = sessionB
+        transport.onLogout = {
+            if await first.claim() {
+                await coordinator.record(newer)
+                await coordinator.drain(endingSession: sessionBCopy)
+            }
+        }
+
+        await coordinator.drain(endingSession: sessionA)
+
+        #expect(transport.unregisters.map(\.session) == [sessionA, sessionB])
+        #expect(store.load() == nil)
     }
 
     @Test func testCapturedSessionDropsEmptyValues() {
