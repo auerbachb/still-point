@@ -104,6 +104,9 @@ test.describe("completion screen autosave and return (#787)", () => {
     // only the return button's own flush can store these.
     await noteField(page).fill("left right away");
     await tap(page.getByRole("button", { name: "Energy after: 3" }));
+    // Nothing has been stored yet: were the autosave to have fired already this
+    // test would prove nothing about the return button, so fail loudly instead.
+    expect(storedNote(mockApiState), "the debounce must not have fired before Return").toEqual([]);
     const returnButton = page.getByTestId("completion-return-bottom");
     await expect(returnButton).toHaveText("save and return to home");
     await tap(returnButton);
@@ -132,12 +135,16 @@ test.describe("completion screen autosave and return (#787)", () => {
     // The clear reaches the server through the same batch route (#792); the
     // stand-in has no delete model, so what is asserted is that the request
     // carries the clear flag rather than another note.
+    const savedSession = mockApiState.sessions[0];
     const clearRequest = page.waitForRequest(
       (req) => req.url().endsWith("/api/thoughts/batch") && req.postDataJSON()?.clearCompletionNote === true,
     );
     await noteField(page).fill("");
     await tap(page.getByTestId("completion-return-top"));
-    await clearRequest;
+    const clearBody = (await clearRequest).postDataJSON();
+    expect(clearBody.sessionId, "the clear names the session that was just saved").toBe(savedSession.id);
+    expect(clearBody.dayNumber).toBe((savedSession as { dayNumber?: number }).dayNumber);
+    expect(clearBody.thoughts).toEqual([]);
     await expect(page.getByRole("button", { name: "Begin", exact: true })).toBeVisible();
   });
 });

@@ -172,6 +172,12 @@ test.describe("focus timer on web at 375px (#900)", () => {
     mockApiState,
   }) => {
     await signInOnFocusDay(page, ensureLoggedIn, mockApiState, 1);
+    // Freeze the page clock before the timer mounts, so the timer starts at the
+    // frozen instant and the skew below is the only elapsed time (no wall-clock
+    // drift between the jump and End).
+    await page.evaluate(() => {
+      (window as unknown as { __freezeAt: number }).__freezeAt = Date.now();
+    });
     await openTimer(page, "1 min");
 
     await page.evaluate(() => {
@@ -191,12 +197,12 @@ test.describe("focus timer on web at 375px (#900)", () => {
 
   test("End before a whole second has passed saves nothing", async ({ page, ensureLoggedIn, mockApiState }) => {
     await signInOnFocusDay(page, ensureLoggedIn, mockApiState, 1);
-    await openTimer(page, "1 min");
-
-    // Stop the clock where it is: zero whole seconds have elapsed.
+    // Stop the clock before the timer mounts (it takes its start from the clock
+    // at mount), so zero whole seconds have elapsed however slow the setup was.
     await page.evaluate(() => {
       (window as unknown as { __freezeAt: number }).__freezeAt = Date.now();
     });
+    await openTimer(page, "1 min");
     await tap(page.getByRole("button", { name: "End focus session" }));
 
     await expect(focusButton(page, "1 min")).toBeVisible();

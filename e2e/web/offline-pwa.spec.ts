@@ -407,9 +407,11 @@ test.describe("offline-first web PWA", () => {
       await tap(page.getByRole("button", { name: /log out/i }));
       await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
 
-      // A reload, still offline, lands on sign-in rather than Home.
+      // A reload, still offline, does not land on Home: the identity is gone, so
+      // the bootstrap has nothing to render and shows the retryable auth-error
+      // screen (not sign-up, which needs an authoritative "no account" answer).
       await page.reload();
-      await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
       await expect(beginButton(page)).toHaveCount(0);
     });
   });
