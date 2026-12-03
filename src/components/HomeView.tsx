@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FocusEvent, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type Ref, type ReactNode } from "react";
 import { elapsedDisplay } from "@/lib/breathCounting";
 import { BLOCK_DURATION, MAX_DURATION, QUICK_DURATION } from "@/lib/constants";
 import {
@@ -48,6 +48,8 @@ type HomeViewProps = {
   /** #680: open the focus game (its start screen first). The button only renders when set. */
   onFocusGames?: () => void;
   onHabits?: () => void;
+  onIntentions?: () => void;
+  intentionBanner?: ReactNode;
   /** #836: the focus goal counter; the button shows `focusSessionDuration` of it. */
   focusActivityDay?: number;
   /** #836: open the focus activity timer (#837: its category picker first).
@@ -403,6 +405,8 @@ export function HomeView({
   onBreath,
   onFocusGames,
   onHabits,
+  onIntentions,
+  intentionBanner,
   focusActivityDay = 1,
   onFocusActivity,
   focusActivityButtonRef,
@@ -421,6 +425,7 @@ export function HomeView({
       gap: "var(--s5)", animation: "fadeIn 0.6s ease",
       width: "100%",
     }}>
+      {intentionBanner}
       {/* Block A: Brand lockup */}
       <div style={{ textAlign: "center" }}>
         <h1 style={{
@@ -593,6 +598,9 @@ export function HomeView({
         Quick minute &middot; {QUICK_DURATION}s
       </button>
 
+      {onIntentions && (
+        <button type="button" onClick={onIntentions} style={{ background: "transparent", border: "1px solid var(--border-2)", color: "var(--fg-2)", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", padding: "12px 24px", borderRadius: 40, cursor: "pointer", minHeight: 44 }}>Intentions</button>
+      )}
       {onHabits && (
         <button type="button" onClick={onHabits} style={{ background: "transparent", border: "1px solid var(--border-2)", color: "var(--fg-2)", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", padding: "12px 24px", borderRadius: 40, cursor: "pointer", minHeight: 44 }}>
           Daily habits

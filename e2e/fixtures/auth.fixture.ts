@@ -4,6 +4,7 @@ import { getLocalIsoDate } from "../../src/lib/sessionCalendar";
 import { DELETED_ACCOUNT_MESSAGE } from "../../src/lib/authErrors";
 import { isValidUsername, USERNAME_ERROR } from "../../src/lib/username";
 import { tap } from "../utils/mobile-helpers";
+import { DEFAULT_INTENTION_PREFERENCES } from "../../src/lib/intentions";
 
 type UserRecord = {
   id: string;
@@ -109,6 +110,11 @@ export function handleMockApiRequest(
   state: MockApiState,
   { method, pathname, body: requestBody }: MockApiRequest,
 ): MockApiResponse {
+  if ((pathname === "/api/intentions" || pathname === "/api/intentions/active") && method === "GET") {
+    if (!state.authenticated) return json(401, { error: "Unauthorized" });
+    if (pathname.endsWith("/active")) return json(200, { selected: null, useNoteInReminders: false });
+    return json(200, { intentions: [], selected: null, preferences: DEFAULT_INTENTION_PREFERENCES, hasPreferences: false, notes: [], pushEnabled: false, telegramConnected: false, telegramConfigured: false });
+  }
   if (pathname === "/api/auth/me" && method === "GET") {
     if (!state.authenticated) return json(401, { error: "Unauthorized" });
     return json(200, { user: state.user });

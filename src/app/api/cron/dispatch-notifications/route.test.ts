@@ -2,11 +2,13 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const dispatchDueNotifications = vi.fn();
+const dispatchDueIntentionReminders = vi.fn();
 const getApnsConfigStatus = vi.fn(() => ({ configured: true, missing: [] as string[] }));
 
 vi.mock("@/lib/notification-scheduler", () => ({
   dispatchDueNotifications,
 }));
+vi.mock("@/lib/intention-scheduler", () => ({ dispatchDueIntentionReminders }));
 
 vi.mock("@/lib/apns", () => ({
   getApnsConfigStatus,
@@ -17,6 +19,7 @@ describe("/api/cron/dispatch-notifications", () => {
     vi.clearAllMocks();
     vi.resetModules();
     dispatchDueNotifications.mockResolvedValue({ scanned: 0, sent: 0, skipped: 0 });
+    dispatchDueIntentionReminders.mockResolvedValue({ scanned: 0, delivered: 0, failed: 0 });
     getApnsConfigStatus.mockReturnValue({ configured: true, missing: [] });
     delete process.env.CRON_SECRET;
   });
@@ -48,6 +51,7 @@ describe("/api/cron/dispatch-notifications", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       ok: true,
+      intentionReminders: { scanned: 0, delivered: 0, failed: 0 },
       apnsConfigured: true,
       scanned: 2,
       callCandidatesScanned: 1,
@@ -77,6 +81,7 @@ describe("/api/cron/dispatch-notifications", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       ok: true,
+      intentionReminders: { scanned: 0, delivered: 0, failed: 0 },
       apnsConfigured: false,
       apnsMissing: ["APNS_BUNDLE_ID", "APNS_TEAM_ID", "APNS_KEY_ID", "APNS_PRIVATE_KEY"],
       scanned: 3,

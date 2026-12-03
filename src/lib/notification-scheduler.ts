@@ -39,7 +39,7 @@ type LocalParts = {
   dayIndex: number;
 };
 
-function getLocalParts(date: Date, timeZone: string): LocalParts {
+export function getLocalParts(date: Date, timeZone: string): LocalParts {
   const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
