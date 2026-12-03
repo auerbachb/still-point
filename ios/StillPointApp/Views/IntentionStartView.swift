@@ -71,7 +71,7 @@ struct IntentionStartView: View {
                 if appVM.intentionStartRequest?.id == request.id { appVM.intentionStartRequest = nil }
                 return
             }
-            error = "Could not load your intention. You can still begin your sit."
+            self.error = "Could not load your intention. You can still begin your sit."
             loading = false
         }
     }
@@ -88,7 +88,7 @@ struct IntentionStartView: View {
             appVM.finishIntentionStart(request)
         } catch {
             guard !Task.isCancelled, appVM.isCurrentIntentionStart(request) else { return }
-            error = "This note was not saved. Retry, or begin without saving it."
+            self.error = "This note was not saved. Retry, or begin without saving it."
         }
     }
 }
