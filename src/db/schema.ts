@@ -12,6 +12,8 @@ import {
   uniqueIndex,
   check,
   primaryKey,
+  foreignKey,
+  unique,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -77,6 +79,30 @@ export const users = pgTable("users", {
     "users_long_session_period_allowed",
     sql`${table.longSessionPeriod} in ('am', 'pm')`,
   ),
+}));
+
+/** #86: habits are separate from meditation sessions and practice streaks. */
+export const habits = pgTable("habits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 100 }).notNull(),
+  color: varchar("color", { length: 7 }).notNull().default("#40d988"),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  ownerId: unique("habits_id_user_unique").on(table.id, table.userId),
+  owner: index("habits_user_idx").on(table.userId),
+}));
+
+export const habitCompletions = pgTable("habit_completions", {
+  habitId: uuid("habit_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  completionDate: date("completion_date").notNull(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.habitId, table.completionDate] }),
+  // Ownership is enforced by Postgres, not just by the API's lookup.
+  habitOwner: foreignKey({ columns: [table.habitId, table.userId], foreignColumns: [habits.id, habits.userId] }).onDelete("cascade"),
+  ownerDate: index("habit_completions_user_date_idx").on(table.userId, table.completionDate),
 }));
 
 /** Per-user notification opt-in and schedule (#345). One row per user. */
