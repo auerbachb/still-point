@@ -2,6 +2,18 @@
 # Diagnostic branch only; never merge this override into main.
 set -euo pipefail
 lane="${1:-smoke}"
+report_results() {
+  if [[ -f "artifacts/e2e/ios/$lane.log" ]]; then
+    python3 - "$lane" <<'PYTHON'
+import pathlib,re,sys
+s=pathlib.Path('artifacts/e2e/ios/'+sys.argv[1]+'.log').read_text(errors='replace')
+lines=[l for l in s.splitlines() if re.search(r"Test Case .* (passed|failed)|error:|TEST (SUCCEEDED|FAILED)",l)]
+for line in lines[-20:]:
+ print('::notice::'+line.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+PYTHON
+  fi
+}
+trap report_results EXIT
 mkdir -p artifacts/e2e/ios
 xcodebuild -version
 xcrun simctl list runtimes
