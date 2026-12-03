@@ -381,18 +381,16 @@ test.describe("offline-first web PWA", () => {
       ).toBeNull();
     });
 
-    // #1198 / #701, reported rather than worked around: Settings' log out awaits
-    // `fetch("/api/auth/logout")` before it calls `onLogout()`, so with no
-    // network the fetch rejects and the sign-out never happens, while
-    // `useAuthBootstrap.signOut` is written to work offline ("including while
-    // offline"). `test.fail` keeps CI green while the defect stands and goes red
-    // when it is fixed, at which point this becomes an ordinary passing test.
+    // #1198 / #701 / #1247: log out signs out on the device first and tells the
+    // server second, so it works with no network. The server call that could not
+    // land is owed, and the next bootstrap finishes it before trusting the
+    // still-valid session cookie.
     workerTest("explicit sign-out while offline signs you out and forgets the identity", async ({
       page,
       ensureLoggedIn,
+      mockApiState,
       standInOrigin,
     }) => {
-      workerTest.fail(true, "log out awaits its network call before clearing local state (offline sign-out defect)");
       const network = await installApiOfflineSwitch(page, standInOrigin);
       await ensureLoggedIn();
       await primeOfflineLaunch(page, {
@@ -407,13 +405,48 @@ test.describe("offline-first web PWA", () => {
       await tap(page.getByRole("button", { name: /log out/i }));
       await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
 
+      expect(
+        await page.evaluate(() => localStorage.getItem("stillpoint_cached_user_v1")),
+        "sign-out forgets the cached identity even though the logout request failed",
+      ).toBeNull();
+      expect(mockApiState.authenticated, "the offline logout request never reached the server").toBe(true);
+
       // A reload, still offline, does not land on Home: the identity is gone, so
       // the bootstrap has nothing to render and shows the retryable auth-error
       // screen (not sign-up, which needs an authoritative "no account" answer).
       await page.reload();
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
       await expect(beginButton(page)).toHaveCount(0);
+
+      // Back online the owed logout is sent before the still-valid session
+      // cookie is trusted, so the person is not quietly signed back in.
+      await network.goOnline();
+      await tap(page.getByRole("button", { name: "Retry", exact: true }));
+      await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
+      await expect(beginButton(page)).toHaveCount(0);
+      expect(mockApiState.authenticated, "the owed logout reached the server").toBe(false);
     });
+  });
+
+  // #1247: the server call is still made when the network is up.
+  test("explicit sign-out online still invalidates the server session", async ({
+    page,
+    ensureLoggedIn,
+    mockApiState,
+  }) => {
+    await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: "settings", exact: true }));
+    const logoutRequest = page.waitForRequest(
+      (request) => request.url().endsWith("/api/auth/logout") && request.method() === "POST",
+    );
+    await tap(page.getByRole("button", { name: /log out/i }));
+    await logoutRequest;
+    await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
+    await expect.poll(() => mockApiState.authenticated).toBe(false);
+    expect(
+      await page.evaluate(() => localStorage.getItem("stillpoint_pending_logout_v1")),
+      "a delivered logout leaves nothing owed",
+    ).toBeNull();
   });
 
   // #1198 / #701: a healthy online load never shows the offline strip, not even

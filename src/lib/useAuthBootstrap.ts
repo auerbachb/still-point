@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { api, type User } from "@/lib/api";
 import { clearCachedUser, clearCachedUserIfAuthoritative, loadCachedUser, saveCachedUser } from "@/lib/cachedUser";
 import { authErrorMessageFor, resolveAuthBootstrap, type MeFailure } from "@/lib/offlineAuth";
+import { clearPendingLogout, hasPendingLogout, markPendingLogout, sendServerLogout } from "@/lib/pendingLogout";
 import { getWebSessionSyncCoordinator } from "@/lib/offlineSessionQueue";
 import { creditedPracticeDate, mergeRememberedSits, practiceDaySit } from "@/lib/practiceDaySits";
 import { GRACE_CUTOFF_HOUR, type PracticeDaySit } from "@/lib/sessionCalendar";
@@ -164,6 +165,15 @@ export function useAuthBootstrap({
 
     async function checkAuth() {
       try {
+        // #1247: an offline sign-out left the server session standing. Finish
+        // that logout before trusting the cookie; while it cannot be finished
+        // there is no answer to adopt, so the retryable error shows instead of
+        // signing the person back in.
+        if (hasPendingLogout() && !(await sendServerLogout())) {
+          applyFailure({ kind: "transport" });
+          return;
+        }
+        if (cancelled || generation !== sessionGeneration.current) return;
         const now = new Date();
         if (now.getHours() < GRACE_CUTOFF_HOUR && loadedSitsRef.current == null) {
           try {
@@ -278,6 +288,9 @@ export function useAuthBootstrap({
   const signIn = useCallback((userData: User) => {
     sessionGeneration.current += 1;
     const generation = sessionGeneration.current;
+    // #1247: the new login replaces the session cookie, so a logout still owed
+    // from an offline sign-out must not fire later and end this session.
+    clearPendingLogout();
     setUser(userData);
     // #238: login returns raw DB fields; missed-day gap detection only runs in
     // GET /api/auth/me. Re-fetch silently so a returning user with a 2+ day gap
@@ -307,6 +320,10 @@ export function useAuthBootstrap({
     void getWebSessionSyncCoordinator().clearQueue().catch((error) => {
       console.error("Failed to clear offline session queue on logout:", error);
     });
+    // #1247: local sign-out is complete above; the server call is best-effort.
+    // The marker makes the bootstrap retry it if this one fails.
+    markPendingLogout();
+    void sendServerLogout();
   }, [sessionGeneration, loadedSitsRef]);
 
   return {

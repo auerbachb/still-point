@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Session, User } from "./api";
 import { loadCachedUser, saveCachedUser } from "./cachedUser";
+import { hasPendingLogout, markPendingLogout } from "./pendingLogout";
 import { rememberStandardSit } from "./practiceDaySits";
 import type { PracticeDaySit } from "./sessionCalendar";
 import { useAuthBootstrap } from "./useAuthBootstrap";
@@ -359,6 +360,85 @@ describe("useAuthBootstrap — sign-in and sign-out", () => {
     expect(auth.onAccountTeardown).toHaveBeenCalledTimes(1);
     expect(loadCachedUser()).toBeNull();
     expect(mocks.clearQueue).toHaveBeenCalledTimes(1);
+  });
+
+  // #1247: the local sign-out must not wait on the network.
+  test("sign-out completes locally before, and without, the server logout", async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { user: USER_A }));
+    const auth = await renderAuth();
+    await settle();
+
+    const logout = deferred<Response>();
+    fetchMock.mockReturnValueOnce(logout.promise);
+    await act(async () => {
+      auth.current().signOut();
+    });
+
+    // The request is still pending and the identity is already gone.
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/auth/logout", { method: "POST", keepalive: true });
+    expect(auth.current().user).toBeNull();
+    expect(loadCachedUser()).toBeNull();
+
+    logout.resolve(respond(200, { ok: true }));
+    await settle();
+    expect(hasPendingLogout()).toBe(false);
+  });
+
+  test("a logout request that fails offline still signs out and leaves the retry marker", async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { user: USER_A }));
+    const auth = await renderAuth();
+    await settle();
+
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(async () => {
+      auth.current().signOut();
+      auth.current().signOut(); // double tap
+    });
+    await settle();
+
+    expect(auth.current().user).toBeNull();
+    expect(loadCachedUser()).toBeNull();
+    expect(hasPendingLogout()).toBe(true);
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/auth/logout")).toHaveLength(1);
+  });
+
+  test("the next bootstrap finishes the owed logout before trusting the session cookie", async () => {
+    markPendingLogout();
+    fetchMock.mockResolvedValueOnce(respond(200, { ok: true })); // owed logout
+    fetchMock.mockResolvedValueOnce(respond(401)); // /me now has no session
+    const auth = await renderAuth();
+    await settle();
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/logout");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/auth/me");
+    expect(auth.current().user).toBeNull();
+    expect(hasPendingLogout()).toBe(false);
+  });
+
+  test("while the owed logout cannot be sent the bootstrap does not sign the cookie back in", async () => {
+    markPendingLogout();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const auth = await renderAuth();
+    await settle();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(auth.current().user).toBeNull();
+    expect(auth.current().authError).not.toBeNull();
+    expect(hasPendingLogout()).toBe(true);
+  });
+
+  test("a fresh sign-in drops the owed logout so it cannot end the new session", async () => {
+    markPendingLogout();
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const auth = await renderAuth();
+    await settle();
+
+    fetchMock.mockResolvedValueOnce(respond(200, { user: USER_B }));
+    await act(async () => {
+      auth.current().signIn(USER_B);
+    });
+    await settle();
+    expect(hasPendingLogout()).toBe(false);
   });
 
   test("a stale 401 from a re-check that outlived a sign-out cannot sign out the next account", async () => {
