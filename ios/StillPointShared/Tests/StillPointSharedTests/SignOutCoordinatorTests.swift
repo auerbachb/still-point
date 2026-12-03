@@ -15,6 +15,13 @@ struct SignOutCoordinatorTests {
         func clear() { lock.lock(); defer { lock.unlock() }; value = nil }
     }
 
+    /// A Keychain that refuses writes.
+    final class FailingStore: OwedSignOutStore, @unchecked Sendable {
+        func load() -> OwedSignOut? { nil }
+        @discardableResult func save(_ owed: OwedSignOut) -> Bool { false }
+        func clear() {}
+    }
+
     final class FakeTransport: SignOutTransport, @unchecked Sendable {
         private let lock = NSLock()
         var unregisterResults: [Result<Void, Error>] = []
@@ -145,6 +152,45 @@ struct SignOutCoordinatorTests {
         #expect(transport.unregisters.map(\.session) == [sessionA, sessionB])
         #expect(store.load() == nil)
         #expect(transport.logouts == [sessionB])
+    }
+
+    /// The same account signs back in and registers the same token while an offline
+    /// sign-out's unregister is still owed: replaying it would remove that token.
+    @Test func testReRegisteringTheSameTokenCancelsTheOwedUnregister() async {
+        let store = MemoryStore(), transport = FakeTransport()
+        transport.unregisterResults = [.failure(offline)]
+        let coordinator = SignOutCoordinator(store: store, transport: transport)
+        await coordinator.record(owed(sessionA, token: "dev-1"))
+        await coordinator.drain(endingSession: sessionA)
+        #expect(store.load() != nil)
+
+        await coordinator.supersede(token: "dev-1", apnsEnvironment: "production")
+        await coordinator.drain()
+
+        #expect(store.load() == nil)
+        #expect(transport.unregisters.count == 1)
+    }
+
+    @Test func testRegisteringADifferentTokenKeepsTheOwedUnregister() async {
+        let store = MemoryStore(), transport = FakeTransport()
+        transport.unregisterResults = [.failure(offline)]
+        let coordinator = SignOutCoordinator(store: store, transport: transport)
+        await coordinator.record(owed(sessionA, token: "dev-1"))
+        await coordinator.drain(endingSession: sessionA)
+
+        await coordinator.supersede(token: "dev-2", apnsEnvironment: "production")
+        #expect(store.load() != nil)
+    }
+
+    /// A failed Keychain write must not turn into "nothing owed": the attempt right
+    /// after the sign-out still sends the unregister.
+    @Test func testKeychainWriteFailureStillSendsTheUnregister() async {
+        let transport = FakeTransport()
+        let coordinator = SignOutCoordinator(store: FailingStore(), transport: transport)
+        await coordinator.record(owed(sessionA))
+        await coordinator.drain(endingSession: sessionA)
+
+        #expect(transport.unregisters == [owed(sessionA)])
     }
 
     @Test func testCapturedSessionDropsEmptyValues() {

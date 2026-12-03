@@ -73,6 +73,9 @@ public actor SignOutCoordinator {
     private let transport: SignOutTransport
     private var draining = false
     private var rerun = false
+    /// Held only when the Keychain write failed, so the attempt that follows the
+    /// sign-out still sends the unregister instead of finding nothing to send.
+    private var unsavedOwed: OwedSignOut?
 
     public init(store: OwedSignOutStore, transport: SignOutTransport) {
         self.store = store
@@ -84,7 +87,27 @@ public actor SignOutCoordinator {
     /// owed when there is no credential to authenticate with.
     public func record(_ owed: OwedSignOut?) {
         guard let owed, !owed.session.isEmpty else { return }
-        store.save(owed)
+        unsavedOwed = store.save(owed) ? nil : owed
+    }
+
+    /// A device token was just registered, by this account signing back in or any
+    /// other. If a pending unregister is for that same token, drop it: replaying it
+    /// later with the old credentials would remove the token the user just
+    /// re-registered, and push would silently stop. The token is one row on the
+    /// server, so the new registration already superseded the old one.
+    public func supersede(token: String, apnsEnvironment: String) {
+        if let owed = current(), owed.token == token, owed.apnsEnvironment == apnsEnvironment {
+            discard(owed)
+        }
+    }
+
+    private func current() -> OwedSignOut? { unsavedOwed ?? store.load() }
+
+    private func discard(_ owed: OwedSignOut) {
+        if current() == owed {
+            unsavedOwed = nil
+            store.clear()
+        }
     }
 
     /// Sends what is owed, then the one-shot server logout for `endingSession` when
@@ -100,12 +123,12 @@ public actor SignOutCoordinator {
         defer { draining = false }
         repeat {
             rerun = false
-            if let owed = store.load() {
+            if let owed = current() {
                 do {
                     try await transport.unregisterDevice(owed)
-                    clearIfUnchanged(owed)
+                    discard(owed)
                 } catch let error as APIError where (400..<500).contains(error.status) {
-                    clearIfUnchanged(owed)
+                    discard(owed)
                 } catch {
                     // Offline or 5xx: the record stays for the next launch/foreground.
                 }
@@ -117,10 +140,6 @@ public actor SignOutCoordinator {
     private func sendLogout(_ session: CapturedSession) async {
         guard !session.isEmpty else { return }
         try? await transport.serverLogout(session)
-    }
-
-    private func clearIfUnchanged(_ owed: OwedSignOut) {
-        if store.load() == owed { store.clear() }
     }
 }
 

@@ -67,6 +67,9 @@ final class PushNotificationCoordinator: NSObject, UIApplicationDelegate, UNUser
                     DeviceTokenRegistrationRequest(token: token, apnsEnvironment: environment)
                 )
                 DeviceTokenStore.save(token: token, apnsEnvironment: environment)
+                // #1250: an unregister still owed for this same token (an offline
+                // sign-out) must not fire after the user re-registered it.
+                await SignOutRemote.shared.get().supersede(token: token, apnsEnvironment: environment)
             } catch {
                 print("Device token registration failed: \(error.localizedDescription)")
             }
