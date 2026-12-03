@@ -26,6 +26,8 @@ struct SessionView: View {
     /// holds the first frame so the timer does not draw under the pills.
     @State private var secondaryChromeHeight = CGFloat(SessionControlLayout.estimatedSecondaryHeight)
     /// #1203: measured height of the hold row or the unlock explainer.
+    /// #1255: measured height of the portrait timer area's content.
+    @State private var timerContentHeight: CGFloat = 0
     @State private var pinnedChromeHeight = CGFloat(SessionControlLayout.estimatedPinnedHeight)
     /// Measured thought-capture card, so a short window can keep it on screen.
     @State private var thoughtCaptureCardHeight: CGFloat = 0
@@ -502,7 +504,8 @@ struct SessionView: View {
             secondaryHeight: Double(secondaryChromeHeight),
             pinnedHeight: Double(pinnedChromeHeight),
             cardHeight: Double(thoughtCaptureCardHeight),
-            gap: Double(SPSpacing.s2)
+            gap: Double(SPSpacing.s2),
+            band: Double(timerBand(windowHeight: windowHeight))
         ))
     }
 
@@ -533,10 +536,20 @@ struct SessionView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     timerColumn(width: geo.size.width, height: geo.size.height, sideBySide: false)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: TimerContentHeightKey.self, value: proxy.size.height)
+                            }
+                        )
+                }
+                .onPreferenceChange(TimerContentHeightKey.self) { newValue in
+                    guard newValue > 1, abs(newValue - timerContentHeight) > 0.5 else { return }
+                    timerContentHeight = newValue
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .vertical)
                 .layoutPriority(1)
-                .frame(minHeight: CGFloat(SessionControlLayout.minimumTimerBand))
+                .frame(minHeight: timerBand(windowHeight: geo.size.height))
+                .accessibilityIdentifier("session.timerScrollArea")
                 portraitChrome(in: geo)
             }
         }
@@ -649,15 +662,27 @@ struct SessionView: View {
         .frame(height: minimalView ? height : nil, alignment: .top)
     }
 
+    /// The portrait timer area keeps room for its whole content (#1255). At
+    /// accessibility text sizes the content is taller than the window can spare,
+    /// so the area keeps the fixed floor and scrolls (#1254) and the controls
+    /// keep the rest of the window.
+    private func timerBand(windowHeight: CGFloat) -> CGFloat {
+        CGFloat(SessionControlLayout.reservedTimerBand(
+            windowHeight: Double(windowHeight),
+            contentHeight: dynamicTypeSize.isAccessibilitySize ? 0 : Double(timerContentHeight)
+        ))
+    }
+
     private func portraitChrome(in geo: GeometryProxy) -> some View {
         let scrolls = SessionControlLayout.secondaryChromeScrolls(
             windowHeight: Double(geo.size.height),
             secondaryHeight: Double(secondaryChromeHeight),
-            pinnedHeight: Double(pinnedChromeHeight)
+            pinnedHeight: Double(pinnedChromeHeight),
+            band: Double(timerBand(windowHeight: geo.size.height))
         )
         let secondaryViewport = max(
             0,
-            geo.size.height - pinnedChromeHeight - CGFloat(SessionControlLayout.minimumTimerBand)
+            geo.size.height - pinnedChromeHeight - timerBand(windowHeight: geo.size.height)
         )
         return VStack(spacing: 0) {
             if scrolls {
@@ -671,7 +696,7 @@ struct SessionView: View {
             pinnedChrome
         }
         .frame(
-            maxHeight: geo.size.height - CGFloat(SessionControlLayout.minimumTimerBand),
+            maxHeight: geo.size.height - timerBand(windowHeight: geo.size.height),
             alignment: .bottom
         )
         .overlay(alignment: .bottomLeading) {
@@ -1433,6 +1458,13 @@ struct SessionView: View {
 }
 
 private struct SecondaryChromeHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct TimerContentHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())

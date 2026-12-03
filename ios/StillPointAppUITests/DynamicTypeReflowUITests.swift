@@ -116,4 +116,50 @@ final class DynamicTypeReflowUITests: XCTestCase {
             }
         }
     }
+    /// #1255: at default text size the "FINAL MINUTE" label sits fully inside
+    /// the visible timer area, above the pinned controls, never cut by them.
+    @MainActor
+    func testFinalMinuteLabelIsFullyVisibleAtDefaultSize() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600, forceStartSession: true)
+        app.launch()
+
+        waitForRoot("session", in: app, timeout: launchTimeout, failureMessage: "Session screen did not appear")
+        XCTAssertTrue(app.staticTexts["session.timerLabel"].waitForExistence(timeout: 8))
+
+        let label = app.staticTexts["session.finalMinuteLabel"]
+        XCTAssertTrue(label.waitForExistence(timeout: 8), "FINAL MINUTE label should exist for a 10 minute sit")
+
+        let window = app.windows.firstMatch.frame
+        let frame = label.frame
+        XCTAssertGreaterThanOrEqual(frame.minX, window.minX)
+        XCTAssertLessThanOrEqual(frame.maxX, window.maxX)
+        XCTAssertGreaterThanOrEqual(frame.minY, window.minY)
+        XCTAssertLessThanOrEqual(frame.maxY, window.maxY)
+
+        // The text must be on one line at its natural height (10pt mono caps is
+        // about 12-14pt tall); a clipped label reports a shorter frame.
+        XCTAssertGreaterThanOrEqual(frame.height, 11, "FINAL MINUTE label should not be clipped")
+
+        // Inside the visible timer area, not cut by its bottom edge (#1255: the
+        // scroll viewport ended at the divider and cut the label in half).
+        let timerArea = app.scrollViews["session.timerScrollArea"]
+        XCTAssertTrue(timerArea.waitForExistence(timeout: 4), "Timer scroll area should exist")
+        XCTAssertLessThanOrEqual(
+            frame.maxY,
+            timerArea.frame.maxY + 0.5,
+            "FINAL MINUTE label should sit inside the timer area, not cut by its bottom edge"
+        )
+        XCTAssertTrue(label.isHittable, "FINAL MINUTE label should be on screen")
+
+        // Not under the pinned controls: the label ends above the first control.
+        let pause = app.buttons["session.pauseResumeButton"]
+        if pause.waitForExistence(timeout: 4) {
+            XCTAssertLessThanOrEqual(frame.maxY, pause.frame.minY, "FINAL MINUTE label should sit above the controls")
+        }
+
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "final-minute-label"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

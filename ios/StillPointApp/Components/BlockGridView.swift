@@ -77,6 +77,7 @@ struct BlockGridView: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.finalMinuteLabel")
 
                     // 10-second blocks
                     LazyVGrid(
