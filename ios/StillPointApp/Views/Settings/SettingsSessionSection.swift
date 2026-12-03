@@ -27,8 +27,10 @@ struct SettingsSessionSection: View {
     @Binding var ambientSoundEnabled: Bool
     @Binding var isUpdatingAmbientSound: Bool
 
-    /// #722: device-local, so it binds to the store directly rather than the account.
-    @State private var keepTickingWhileLocked = BackgroundTickPrefs.keepTickingWhileLocked()
+    /// #722: device-local, so it binds to UserDefaults directly rather than the account.
+    /// `@AppStorage` observes the store, so every iPad window's switch re-renders from
+    /// the one value and the engine reads the same key via `BackgroundTickPrefs`.
+    @AppStorage(BackgroundTickPrefs.keepTickingWhileLockedKey) private var keepTickingWhileLocked = false
     @State private var showAttentionUnsupportedAlert = false
     @State private var showAttentionPermissionDeniedAlert = false
     @State private var showAmbientSoundPermissionDeniedAlert = false
@@ -92,9 +94,6 @@ struct SettingsSessionSection: View {
             }
             .tint(SPColor.green)
             .accessibilityIdentifier("settings.keepTickingWhileLockedToggle")
-            .onChange(of: keepTickingWhileLocked) { _, newValue in
-                BackgroundTickPrefs.setKeepTickingWhileLocked(newValue)
-            }
 
             Toggle(isOn: $sessionIntroEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
