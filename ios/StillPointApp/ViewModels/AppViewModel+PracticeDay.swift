@@ -18,6 +18,15 @@ extension AppViewModel {
         practiceDay.creditedSessionDate(now: now, dualTrack: dualTrackEnabled)
     }
 
+    /// The same day as `creditedSessionDate(now:)`, read from a copy of the practice-day
+    /// state so the rollover it runs never writes to the view model. For a view body
+    /// (the UI-test marker): mutating observed state during a render races with the
+    /// real callers.
+    func creditedSessionDatePreview(now: Date = BusinessClock.now) -> String {
+        var copy = practiceDay
+        return copy.creditedSessionDate(now: now, dualTrack: dualTrackEnabled)
+    }
+
     /// Instant `makeSnapshot` should treat as "now" so flags fold into the credited day.
     /// The rule is shared with the background refresh (`WidgetDataStore.practiceInstant`).
     func creditedPracticeInstant(now: Date = BusinessClock.now) -> Date {

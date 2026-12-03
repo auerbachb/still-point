@@ -154,10 +154,11 @@ struct UITestStoreStateSeedsTests {
         let store = Self.seeded(focusHistory: true)
         let focus = store.sessions.filter { $0.sessionType == .focus }
 
-        #expect(focus.count == 3)
+        #expect(focus.count == 4)
         #expect(focus.allSatisfy { $0.completed })
         #expect(focus.contains { $0.focusCategory == .reading })
         #expect(focus.contains { $0.focusCategory == .writing })
+        #expect(focus.contains { $0.focusCategory == .listening && $0.actualTime == 900 })
         #expect(focus.contains { $0.focusCategory == nil })
     }
 

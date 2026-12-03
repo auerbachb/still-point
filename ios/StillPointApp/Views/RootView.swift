@@ -264,7 +264,7 @@ struct RootView: View {
         // after the state it depends on has settled.
         AccessibilityMarkerView(
             identifier: Constants.creditedDayIdentifier,
-            value: appVM.currentUser == nil ? "unsettled" : appVM.creditedSessionDate()
+            value: appVM.currentUser == nil ? "unsettled" : appVM.creditedSessionDatePreview()
         )
         .uiTestMarkerFrame()
     }

@@ -383,11 +383,47 @@ extension StillPointAppUITests {
         XCTAssertTrue(row(containing: "Focus \u{00B7} Reading").waitForExistence(timeout: 5), "Missing the Reading row")
         XCTAssertTrue(row(containing: "Focus \u{00B7} Writing").waitForExistence(timeout: 5), "Missing the Writing row")
         let labels = rows.allElementsBoundByIndex.map(\.label)
+        let uncategorised = app.buttons["history.session.ui-seed-focus-uncategorised"]
+        XCTAssertTrue(uncategorised.waitForExistence(timeout: 5), "Missing the uncategorised Focus row: \(labels)")
         XCTAssertTrue(
-            labels.contains { $0.contains("Focus") && !$0.contains("\u{00B7} Reading") && !$0.contains("\u{00B7} Writing") },
-            "Missing the uncategorised Focus row: \(labels)"
+            uncategorised.label.components(separatedBy: ", ").contains("Focus"),
+            "Uncategorised row should read exactly \"Focus\", with no category: \(uncategorised.label)"
         )
-        XCTAssertEqual(labels.filter { $0.contains("Focus") }.count, 3, "Expected the three seeded focus rows: \(labels)")
+        XCTAssertEqual(labels.filter { $0.contains("Focus") }.count, 4, "Expected the four seeded focus rows: \(labels)")
+    }
+
+    /// Issue #949 box 2: "Focus · Listening" wraps to two lines in the label column, and
+    /// the long (15-minute) focus session's bar is capped at the track's full width
+    /// without shrinking the meditation bars beside it.
+    @MainActor
+    func testIssue949_listeningRowWrapsToTwoLinesAndLongFocusBarIsCapped() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, forceProgressTab: true)
+        app.launchEnvironment["SP_UI_TEST_FOCUS_HISTORY"] = "1"
+        // A meditation sit to compare against: the focus-history seed layers on the
+        // single-track account's two prior sits.
+        app.launch()
+        XCTAssertTrue(app.staticTexts["history.title"].waitForExistence(timeout: 30), "History did not open")
+        openHistoryJourneyView(in: app)
+
+        let listening = app.buttons["history.session.ui-seed-focus-listening"]
+        XCTAssertTrue(listening.waitForExistence(timeout: 10), "Missing the Listening row")
+        XCTAssertTrue(listening.label.contains("Focus \u{00B7} Listening"), "Unexpected label: \(listening.label)")
+        let meditation = app.buttons["history.session.ui-seed-primary-1"]
+        XCTAssertTrue(meditation.waitForExistence(timeout: 5), "Missing a meditation row to compare against")
+        attachScreenshot("949-listening-row", of: app)
+
+        // The label column is 72pt wide, so the wrapped label makes its row taller than a
+        // one-line meditation row.
+        XCTAssertGreaterThan(
+            listening.frame.height, meditation.frame.height + 4,
+            "Listening label should wrap to two lines: row \(listening.frame.height)pt vs \(meditation.frame.height)pt"
+        )
+
+        // The row's value is the bar's share of the track, 0 to 100 (UI-test mode only).
+        // The 900 s focus bar is capped at 100, and the 120 s meditation bar, which sets
+        // the scale, is still full.
+        XCTAssertEqual(listening.value as? String, "bar 100", "Long focus bar should be capped at the full track")
+        XCTAssertEqual(meditation.value as? String, "bar 100", "Meditation bar should keep its full scale")
     }
 
     // MARK: - Issue #754
