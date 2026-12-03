@@ -57,7 +57,7 @@ jobs:
   web-e2e-smoke:
     name: web-e2e-smoke
     runs-on: ubuntu-24.04  # #1181: Playwright has no chromium build for ubuntu 26.04 (ubuntu-latest)
-    timeout-minutes: 20
+    timeout-minutes: 25  # #1253: raised from 20 so the 2x7-minute install guard fits under the job limit
     needs: e2e-policy
     env:
       E2E_BASE_URL: http://127.0.0.1:3000
@@ -182,7 +182,7 @@ jobs:
   web-e2e-auth-db:
     name: web-e2e-auth-db
     runs-on: ubuntu-24.04  # #1181: Playwright has no chromium build for ubuntu 26.04 (ubuntu-latest)
-    timeout-minutes: 20
+    timeout-minutes: 25  # #1253: raised from 20 so the 2x7-minute install guard fits under the job limit
     needs: e2e-policy
     env:
       E2E_BASE_URL: http://127.0.0.1:3000
