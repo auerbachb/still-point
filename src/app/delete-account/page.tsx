@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { ApiError, api, type User } from "@/lib/api";
+import { settlePendingLogoutBeforeRedirect } from "@/lib/pendingLogout";
 
 export default function DeleteAccountPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -19,6 +20,13 @@ export default function DeleteAccountPage() {
       setError(null);
 
       try {
+        // #1247: finish an owed offline sign-out before trusting the cookie.
+        if (!(await settlePendingLogoutBeforeRedirect())) {
+          if (cancelled) return;
+          setError("Unable to verify your sign-in right now. Please retry.");
+          return;
+        }
+        if (cancelled) return;
         const data = await api.me();
         if (cancelled) return;
         setUser(data.user);
