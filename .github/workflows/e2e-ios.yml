@@ -45,7 +45,8 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          xcodebuild build -project ios/StillPoint.xcodeproj -scheme StillPoint -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/intentions-app.log
+          device_id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; ds=[d for items in json.load(sys.stdin)["devices"].values() for d in items if "iPhone" in d["name"]]; ds.sort(key=lambda d: ("SE" not in d["name"], "17 Pro" not in d["name"])); print(ds[0]["udid"])')"
+          xcodebuild test -project ios/StillPoint.xcodeproj -scheme StillPoint -configuration Debug -destination "platform=iOS Simulator,id=$device_id" -only-testing:StillPointAppUITests/StillPointAppUITests/testIntentionsCreateSelectNoteAndBegin -only-testing:StillPointAppUITests/StillPointAppUITests/testIntentionsFailedNoteCanBeginWithoutSaving CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/intentions-app.log
       - name: Expose bounded compiler diagnostics
         if: always()
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
@@ -54,6 +55,6 @@ jobs:
             const fs=require('fs');
             for(const file of ['/tmp/intentions-swift.log','/tmp/intentions-app.log']) {
               if(!fs.existsSync(file)) continue;
-              const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|BUILD SUCCEEDED|tests? passed/i.test(line));
+              const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|passed|SUCCEEDED/i.test(line));
               core.notice(file + '\n' + [...new Set(lines)].slice(-20).join('\n').slice(-20000));
             }
