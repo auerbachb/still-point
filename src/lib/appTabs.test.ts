@@ -31,7 +31,7 @@ describe("pathForTab", () => {
 describe("tab vocabulary", () => {
   test("the nav keeps buddy and habits on Home, Progress first", () => {
     expect(NAV_TABS).toEqual(["progress", "history", "journal", "board", "friends", "settings"]);
-    expect(ALL_TABS).toEqual([...NAV_TABS, "buddy", "habits"]);
+    expect(ALL_TABS).toEqual([...NAV_TABS, "buddy", "habits", "intentions"]);
     expect(DEFAULT_TAB).toBe("progress");
   });
 

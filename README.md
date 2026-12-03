@@ -28,6 +28,14 @@ To use it as a Chrome new-tab screen, configure a new-tab URL extension to open
 or extra browser permissions are required by Still Point itself. The calendar
 uses local calendar dates, independently of the meditation 6am grace period.
 
+## Intentions and reminders
+
+Open **Intentions** from Home or visit `/app/intentions` to save a personal goal,
+select its Home banner, and optionally write a note before a sit. Reminders are
+opt-in, use your chosen timezone, and respect quiet hours and active sessions.
+Push uses the existing notification setup; Telegram requires a configured bot
+and a verified private-chat connection. See [setup and behavior](docs/intentions.md).
+
 ## Stack
 
 | Layer | Tool |

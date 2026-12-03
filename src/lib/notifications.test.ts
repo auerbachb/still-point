@@ -159,6 +159,14 @@ describe("sendFriendRequestNotification", () => {
     }
   });
 
+  test("sends intention copy and Home deep links through APNs and Web Push", async () => {
+    tokenRows.push({ id: "dt-1", token: "a".repeat(64), apnsEnvironment: "development" });
+    const { sendIntentionReminderNotification } = await import("./notifications");
+    expect(await sendIntentionReminderNotification({ recipientUserId: "recipient-id", body: "A moment for self-control." })).toEqual({ delivered: true });
+    expect(sendApnsNotification).toHaveBeenCalledWith("a".repeat(64), "development", expect.objectContaining({ type: "intention_reminder", deepLink: "stillpoint://home", aps: expect.objectContaining({ alert: { title: "Still Point", body: "A moment for self-control." } }) }));
+    expect(sendWebPushToUser).toHaveBeenCalledWith({ recipientUserId: "recipient-id", payload: { title: "Still Point", body: "A moment for self-control.", type: "intention_reminder", url: "/app/progress" } });
+  });
+
   test("sends the daily reminder to APNs and Web Push", async () => {
     tokenRows.push({ id: "dt-1", token: "a".repeat(64), apnsEnvironment: "development" });
     const { sendDailyReminderNotification } = await import("./notifications");
@@ -330,6 +338,13 @@ describe("sendFriendRequestNotification", () => {
         requestId: "req-1",
       });
 
+      expect(sendApnsNotification).not.toHaveBeenCalled();
+      expect(sendWebPushToUser).not.toHaveBeenCalled();
+    });
+
+    test("withholds an intention reminder at the final send gate", async () => {
+      const { sendIntentionReminderNotification } = await import("./notifications");
+      expect(await sendIntentionReminderNotification({ recipientUserId: "recipient-id", body: "A moment for self-control." })).toEqual({ delivered: false });
       expect(sendApnsNotification).not.toHaveBeenCalled();
       expect(sendWebPushToUser).not.toHaveBeenCalled();
     });

@@ -145,6 +145,17 @@ async function fanOutToUser(
   return fanOutChannels(channel, tasks);
 }
 
+export async function sendIntentionReminderNotification(params: { recipientUserId: string; body: string }): Promise<{ delivered: boolean }> {
+  const delivered = await fanOutToUser("intention_reminder", params.recipientUserId, [
+    () => sendPushNotificationToUser({ recipientUserId: params.recipientUserId, payload: {
+      aps: { alert: { title: "Still Point", body: params.body }, sound: "default", "thread-id": "intention-reminder" },
+      type: "intention_reminder", deepLink: "stillpoint://home",
+    } }),
+    () => sendWebPushToUser({ recipientUserId: params.recipientUserId, payload: { title: "Still Point", body: params.body, type: "intention_reminder", url: "/app/progress" } }),
+  ]);
+  return { delivered };
+}
+
 export async function sendDailyReminderNotification(params: {
   recipientUserId: string;
   streak?: number;

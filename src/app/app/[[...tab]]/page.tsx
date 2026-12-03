@@ -6,6 +6,9 @@ import type { CalendarSyncResult, User } from "@/lib/api";
 import { AuthScreen } from "@/components/AuthScreen";
 import { HomeView } from "@/components/HomeView";
 import { HabitsView } from "@/components/HabitsView";
+import { IntentionsView } from "@/components/IntentionsView";
+import { IntentionHomeBanner, IntentionStart } from "@/components/IntentionHome";
+import type { Intention } from "@/lib/intentions";
 import { SessionView } from "@/components/SessionView";
 import { BreathCountView } from "@/components/BreathCountView";
 import { FocusActivityView, unlockFocusCompletionAudio } from "@/components/FocusActivityView";
@@ -96,6 +99,8 @@ export default function StillPoint() {
   const tab: Tab = isTab(rawTab) ? rawTab : DEFAULT_TAB;
 
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [intentionStart, setIntentionStart] = useState<{ ownerId: string; generation: number; start: () => void } | null>(null);
+  const [homeIntention, setHomeIntention] = useState<{ ownerId: string; value: Intention | null } | null>(null);
   const [activeSessionType, setActiveSessionType] = useState<SessionType>("standard");
   // #240: which track the in-progress standard sit belongs to.
   const [activeTrack, setActiveTrack] = useState<Track>("primary");
@@ -215,6 +220,8 @@ export default function StillPoint() {
   }, [heldClientSessionId]);
 
   const clearAccountScopedLocalState = () => {
+    setIntentionStart(null);
+    setHomeIntention(null);
     resetDualTrackFork();
     // #703: the not-stored warning is about one account's sit. Left set, the
     // next user to go offline on this device sees a red strip for a failure
@@ -370,6 +377,7 @@ export default function StillPoint() {
   // on the current tab.
   useEffect(() => {
     setOverlay(null);
+    setIntentionStart(null);
     if (tab !== "buddy") {
       setBuddySessionId(null);
     }
@@ -378,6 +386,7 @@ export default function StillPoint() {
   const goToTab = useCallback(
     (next: Tab) => {
       setOverlay(null);
+      setIntentionStart(null);
       router.push(pathForTab(next));
     },
     [router],
@@ -393,15 +402,22 @@ export default function StillPoint() {
 
   // #769: `combined` starts today's two sits as one, which is always a standard
   // sit on the primary track. Every other start leaves it false.
+  const queueIntentionStart = (start: () => void) => {
+    if (!user) return;
+    setIntentionStart({ ownerId: user.id, generation: sessionGeneration.current, start });
+  };
+
   const handleBegin = (
     sessionType: SessionType = "standard",
     track: Track = "primary",
     { combined = false }: { combined?: boolean } = {},
   ) => {
-    setActiveSessionType(combined ? "standard" : sessionType);
-    setActiveTrack(combined ? "primary" : track);
-    setActiveCombined(combined);
-    setOverlay("session");
+    queueIntentionStart(() => {
+      setActiveSessionType(combined ? "standard" : sessionType);
+      setActiveTrack(combined ? "primary" : track);
+      setActiveCombined(combined);
+      setOverlay("session");
+    });
   };
 
   const handleBuddyExit = useCallback(() => {
@@ -582,6 +598,17 @@ export default function StillPoint() {
         : "var(--s4) var(--s4)",
     }}>
       {/* Nav */}
+      {intentionStart && intentionStart.ownerId === user.id && (
+        <IntentionStart key={`${intentionStart.ownerId}:${intentionStart.generation}`} ownerId={user.id}
+          fallback={homeIntention?.ownerId === user.id ? homeIntention.value : null}
+          onCancel={() => setIntentionStart(null)}
+          onBegin={() => {
+            const request = intentionStart;
+            if (userRef.current?.id !== request.ownerId || sessionGeneration.current !== request.generation) return;
+            setIntentionStart(null);
+            request.start();
+          }} />
+      )}
       {!isImmersive && (
         <AppNav activeTab={overlay ? null : tab} isMobile={isMobile} onSelectTab={goToTab} />
       )}
@@ -813,9 +840,11 @@ export default function StillPoint() {
           onEnableDualTrack={handleEnableDualTrack}
           onDismissFork={() => setForkDismissed(true)}
           onQuickBegin={() => handleBegin("quick")}
-          onBreath={() => setOverlay("breath")}
+          onBreath={() => queueIntentionStart(() => setOverlay("breath"))}
           onFocusGames={() => setOverlay("focusGames")}
           onHabits={() => router.push(pathForTab("habits"))}
+          onIntentions={() => router.push(pathForTab("intentions"))}
+          intentionBanner={<IntentionHomeBanner key={user.id} ownerId={user.id} onSelected={value => setHomeIntention({ ownerId: user.id, value })} />}
           focusActivityDay={user.focusActivityDay ?? 1}
           onFocusActivity={() => setOverlay("focusPicker")}
           focusActivityButtonRef={focusActivityButtonRef}
@@ -872,6 +901,7 @@ export default function StillPoint() {
 
       {!overlay && tab === "friends" && <FriendsView />}
       {!overlay && tab === "habits" && <HabitsView key={user.id} />}
+      {!overlay && tab === "intentions" && <IntentionsView key={user.id} ownerId={user.id} />}
 
       {!overlay && tab === "settings" && (
         <SettingsView

@@ -105,6 +105,49 @@ export const habitCompletions = pgTable("habit_completions", {
   ownerDate: index("habit_completions_user_date_idx").on(table.userId, table.completionDate),
 }));
 
+/** #1219: personal intentions and opt-in reminders, independent of daily nudges. */
+export const intentions = pgTable("intentions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 80 }).notNull(),
+  details: varchar("details", { length: 2000 }).notNull().default(""),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => ({ ownerId: unique("intentions_id_user_unique").on(table.id, table.userId), owner: index("intentions_user_idx").on(table.userId) }));
+
+export const intentionPreferences = pgTable("intention_preferences", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  activeIntentionId: uuid("active_intention_id"),
+  remindersEnabled: boolean("reminders_enabled").notNull().default(false),
+  useNoteInReminders: boolean("use_note_in_reminders").notNull().default(false),
+  morningHour: integer("morning_hour").notNull().default(12),
+  eveningHour: integer("evening_hour").notNull().default(19),
+  stopHour: integer("stop_hour").notNull().default(22),
+  tz: varchar("tz", { length: 64 }).notNull().default("UTC"),
+}, table => ({
+  selectedOwner: foreignKey({ columns: [table.activeIntentionId, table.userId], foreignColumns: [intentions.id, intentions.userId] }).onDelete("cascade"),
+  hours: check("intention_preferences_hours", sql`${table.morningHour} >= 6 and ${table.morningHour} < ${table.eveningHour} and ${table.eveningHour} < ${table.stopHour} and ${table.stopHour} <= 24`),
+}));
+
+export const intentionNotes = pgTable("intention_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  intentionId: uuid("intention_id").notNull(),
+  body: varchar("body", { length: 2000 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => ({
+  owner: foreignKey({ columns: [table.intentionId, table.userId], foreignColumns: [intentions.id, intentions.userId] }).onDelete("cascade"),
+  recent: index("intention_notes_recent_idx").on(table.userId, table.intentionId, table.createdAt),
+}));
+
+/** A private Telegram chat is linked only through a short-lived one-use token. */
+export const intentionTelegramLinks = pgTable("intention_telegram_links", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  chatId: varchar("chat_id", { length: 24 }).unique(),
+  pendingTokenHash: varchar("pending_token_hash", { length: 64 }).unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+});
+
 /** Per-user notification opt-in and schedule (#345). One row per user. */
 export const notificationPreferences = pgTable("notification_preferences", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),

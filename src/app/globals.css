@@ -1,3 +1,8 @@
+.intention-start::backdrop {
+  background: rgba(var(--bg-rgb), 0.72);
+  backdrop-filter: blur(4px);
+}
+
 :root {
   /* Typography — system font stacks (no bundled/web fonts) */
   --font-serif: Charter, Georgia, "Times New Roman", serif;

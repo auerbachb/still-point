@@ -49,6 +49,7 @@ const RSC_WARM_PATHS = [
   "/app/settings",
   "/app/buddy",
   "/app/habits",
+  "/app/intentions",
   // Static pages linked from the tabs. log-reason reads its `date` on the
   // client, so the search-less payload also serves `/app/log-reason?date=…`.
   "/app/settings/notifications",
