@@ -167,6 +167,7 @@ final class WatchSessionStore: ObservableObject {
             durationSeconds: duration(for: kind)
         )
         persist()
+        WatchHaptics.started()
     }
 
     /// The timer finished and the sitter tapped Save.
