@@ -24,6 +24,9 @@ struct JournalInsightsEntry: View {
             JournalInsightsView(model: model, thoughts: thoughts)
         }
         .onChange(of: appVM.authGeneration) { _, _ in shown = false; model.clear() }
+        .onChange(of: appVM.selectedTab) { _, tab in
+            if tab != MainTab.journal.rawValue { shown = false; model.clear() }
+        }
     }
 }
 
