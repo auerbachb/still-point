@@ -348,6 +348,92 @@ test.describe("offline-first web PWA", () => {
         "the page was not reloaded on reconnect",
       ).toBe(true);
     });
+
+    // #1198 / #701: a cached identity whose server session has since ended.
+    workerTest("a stale cached identity routes to sign-in once the connection returns", async ({
+      page,
+      ensureLoggedIn,
+      mockApiState,
+      standInOrigin,
+    }) => {
+      const network = await installApiOfflineSwitch(page, standInOrigin);
+      await ensureLoggedIn();
+      await primeOfflineLaunch(page, {
+        onReloaded: () => expect(beginButton(page)).toBeVisible(),
+      });
+      await waitForRouteDataCached(page, pathForTab(DEFAULT_TAB));
+
+      await reloadOffline(page, network);
+      await expect(beginButton(page)).toBeVisible();
+      await expect(offlineIndicator(page)).toBeVisible();
+
+      // While the phone was offline the server ended the session.
+      mockApiState.authenticated = false;
+      await network.goOnline();
+
+      // Not a zombie signed-in state: the bootstrap re-runs, gets the 401 and
+      // drops the cached identity.
+      await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
+      await expect(offlineIndicator(page)).toHaveCount(0);
+      expect(
+        await page.evaluate(() => localStorage.getItem("stillpoint_cached_user_v1")),
+        "the rejected session clears the cached identity",
+      ).toBeNull();
+    });
+
+    // #1198 / #701, reported rather than worked around: Settings' log out awaits
+    // `fetch("/api/auth/logout")` before it calls `onLogout()`, so with no
+    // network the fetch rejects and the sign-out never happens, while
+    // `useAuthBootstrap.signOut` is written to work offline ("including while
+    // offline"). `test.fail` keeps CI green while the defect stands and goes red
+    // when it is fixed, at which point this becomes an ordinary passing test.
+    workerTest("explicit sign-out while offline signs you out and forgets the identity", async ({
+      page,
+      ensureLoggedIn,
+      standInOrigin,
+    }) => {
+      workerTest.fail(true, "log out awaits its network call before clearing local state (offline sign-out defect)");
+      const network = await installApiOfflineSwitch(page, standInOrigin);
+      await ensureLoggedIn();
+      await primeOfflineLaunch(page, {
+        onReloaded: () => expect(beginButton(page)).toBeVisible(),
+      });
+      await waitForRouteDataCached(page, pathForTab("settings"));
+
+      await reloadOffline(page, network);
+      await expect(offlineIndicator(page)).toBeVisible();
+
+      await tap(page.getByRole("button", { name: "settings", exact: true }));
+      await tap(page.getByRole("button", { name: /log out/i }));
+      await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
+
+      // A reload, still offline, lands on sign-in rather than Home.
+      await page.reload();
+      await expect(page.getByRole("button", { name: /sign up/i })).toBeVisible();
+      await expect(beginButton(page)).toHaveCount(0);
+    });
+  });
+
+  // #1198 / #701: a healthy online load never shows the offline strip, not even
+  // for a frame. A MutationObserver installed before the app boots records any
+  // moment the indicator is in the document.
+  test("a normal online load never shows the offline strip", async ({ page, ensureLoggedIn }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __offlineStripSeen: boolean };
+      w.__offlineStripSeen = false;
+      const check = () => {
+        if (document.querySelector('[data-testid="offline-indicator"]')) w.__offlineStripSeen = true;
+      };
+      new MutationObserver(check).observe(document, { childList: true, subtree: true });
+    });
+    await ensureLoggedIn();
+    await page.reload();
+    await expect(beginButton(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: /sign up/i })).toHaveCount(0);
+    expect(
+      await page.evaluate(() => (window as unknown as { __offlineStripSeen: boolean }).__offlineStripSeen),
+      "the offline strip never entered the document",
+    ).toBe(false);
   });
 
   // No worker here, so on WebKit too the reload's /api/auth/me reaches the
