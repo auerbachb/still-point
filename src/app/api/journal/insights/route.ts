@@ -7,6 +7,9 @@ import { withApiHandler } from "@/lib/api/withApiHandler";
 import { generateJournalInsight, journalAIConfiguration } from "@/lib/journal-ai-provider";
 import { JOURNAL_INSIGHT_DAILY_LIMIT, JOURNAL_INSIGHT_MAX_CHARACTERS, journalInsightRequest } from "@/lib/journal-insights";
 
+// Leave room for the bounded 20-second provider call and database work.
+export const maxDuration = 30;
+
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 function usageWindow(now = new Date()) {
   const date = now.toISOString().slice(0, 10);
