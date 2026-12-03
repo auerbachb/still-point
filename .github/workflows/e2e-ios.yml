@@ -36,6 +36,7 @@ jobs:
             await github.rest.git.updateRef({...repo,ref:'heads/issue-1219-native-intentions',sha:commit.data.sha,force:false});
             core.notice('Committed generated outputs: '+commit.data.sha);
       - name: Diagnose shared compilation
+        if: false
         continue-on-error: true
         run: |
           set -o pipefail
@@ -54,5 +55,5 @@ jobs:
             for(const file of ['/tmp/intentions-swift.log','/tmp/intentions-app.log']) {
               if(!fs.existsSync(file)) continue;
               const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|BUILD SUCCEEDED|tests? passed/i.test(line));
-              for(const line of [...new Set(lines)].slice(-35)) core.notice(line.slice(0,1500));
+              core.notice(file + '\n' + [...new Set(lines)].slice(-20).join('\n').slice(-20000));
             }
