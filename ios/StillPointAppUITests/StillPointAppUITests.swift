@@ -793,6 +793,31 @@ final class StillPointAppUITests: XCTestCase {
     /// still takes a tap and a second tap.
     @MainActor
     func testMoodShiftCellsAreFortyFourPointTargetsInsideTheWindow() throws {
+        try verifyMoodShiftCells(expectedWidth: nil)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt375Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 375)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt393Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 393)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt430Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 430)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt440Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 440)
+    }
+
+    @MainActor
+    private func verifyMoodShiftCells(expectedWidth: CGFloat?) throws {
         let app = finishSitToCompletion(forceCreateSessionFailure: false)
         let cells = moodRatingCells(in: app)
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "Mood ratings missing on a synced sit")
@@ -806,21 +831,51 @@ final class StillPointAppUITests: XCTestCase {
         XCTAssertEqual(all.count, 6 * 2 * 5, "Every Mood Shift cell")
         for cell in all {
             let frame = cell.frame
-            XCTAssertGreaterThanOrEqual(frame.width, 44, "\(cell.identifier) width")
-            XCTAssertGreaterThanOrEqual(frame.height, 44, "\(cell.identifier) height")
+            // AX frame subtraction can report 43.999999999999986 for 44pt.
+            XCTAssertGreaterThanOrEqual(frame.width + 0.001, 44, "\(cell.identifier) width")
+            XCTAssertGreaterThanOrEqual(frame.height + 0.001, 44, "\(cell.identifier) height")
             XCTAssertGreaterThanOrEqual(frame.minX, window.minX, "\(cell.identifier) cut off on the left")
             XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "\(cell.identifier) cut off on the right")
         }
 
+        let before = app.buttons["completion.moodMatrix.calm.before.1"]
+        let after = app.buttons["completion.moodMatrix.calm.after.1"]
+        if let expectedWidth {
+            XCTAssertEqual(window.width, expectedWidth, accuracy: 0.01, "The requested simulator width must actually be exercised")
+        }
+        // #964 enlarged cells to 44pt: all current iPhones now stack. The
+        // former 440pt side-by-side expectation in #965 is no longer valid.
+        let columnWidth = app.buttons["completion.returnButtonTop"].frame.width
+        XCTAssertGreaterThan(columnWidth, 0)
+        if columnWidth < 548 {
+            XCTAssertGreaterThan(after.frame.minY, before.frame.maxY, "BEFORE must stack above AFTER")
+        } else {
+            XCTAssertEqual(after.frame.midY, before.frame.midY, accuracy: 1)
+        }
         let cell = app.buttons["completion.moodMatrix.calm.after.3"]
         for _ in 0..<4 where !cell.isHittable {
             app.scrollViews.firstMatch.swipeUp()
         }
         XCTAssertTrue(cell.isHittable, "Calm after 3 could not be scrolled on screen")
         cell.tap()
+        XCTAssertEqual(cell.value as? String, "selected")
         XCTAssertTrue(app.staticTexts["completion.moodMatrixSavedIndicator"].waitForExistence(timeout: 10))
         cell.tap()
-        XCTAssertTrue(cell.isHittable)
+        XCTAssertEqual(cell.value as? String, "not selected")
+        // Clearing the entire matrix intentionally removes the saved caption.
+        let cleared = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: app.staticTexts["completion.moodMatrixSavedIndicator"]
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 10), .completed)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "965-mood-grid-\(Int(window.width))pt"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let returnButton = app.buttons["completion.returnButton"]
+        scrollElementIntoVisibleFrame(returnButton, in: app, maxSwipes: 8)
+        XCTAssertTrue(tapByStableCenter(returnButton, in: app, timeout: 12))
+        waitForRoot("home", in: app, failureMessage: "Recap return was not reachable")
     }
 
     /// #887 / #851: a Settings save that waits behind a `me()` read which adopts a
