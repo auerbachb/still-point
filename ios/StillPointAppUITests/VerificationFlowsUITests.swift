@@ -578,10 +578,10 @@ extension StillPointAppUITests {
         let error = app.staticTexts["home.buddyInviteError"]
         XCTAssertTrue(error.waitForExistence(timeout: 20))
         XCTAssertEqual(error.label, "Could not reach the server. We will retry your invite.")
-        waitForInviteJoinCount(1, in: app)
+        waitForInviteCounter(1, in: app)
         foregroundInviteApp(app)
         waitForRoot("buddySession", in: app, timeout: 30, failureMessage: "The retained invite did not retry")
-        waitForInviteJoinCount(2, in: app)
+        waitForInviteCounter(2, in: app)
         attachScreenshot("785-invite-retried", of: app)
     }
 
@@ -602,7 +602,7 @@ extension StillPointAppUITests {
             let error = app.staticTexts["home.buddyInviteError"]
             XCTAssertTrue(error.waitForExistence(timeout: 20))
             XCTAssertEqual(error.label, message)
-            waitForInviteJoinCount(1, in: app)
+            waitForInviteCounter(1, in: app)
             foregroundInviteApp(app)
             waitForRoot("home", in: app, failureMessage: "Rejected invite routed away from Home")
             assertInviteJoinCountStays(1, in: app)
@@ -618,7 +618,8 @@ extension StillPointAppUITests {
             "SP_UI_TEST_BUDDY_HOLD_UNTIL_LOGOUT": "1",
         ])
         waitForRoot("home", in: app, failureMessage: "Home did not appear")
-        waitForInviteJoinCount(1, in: app)
+        waitForInviteCounter(1, in: app)
+        waitForInviteCounter(0, identifier: "uiTest.buddyJoinFinishedCount", in: app)
         openSettings(in: app)
         let logout = app.buttons["settings.logoutButton"]
         scrollElementAboveTabBar(logout, in: app)
@@ -643,6 +644,7 @@ extension StillPointAppUITests {
         waitForRoot("home", in: app, timeout: 30, failureMessage: "New account did not stay on Home")
         openSettings(in: app)
         XCTAssertEqual(app.staticTexts["settings.usernameDisplay"].label, "replacement_account")
+        waitForInviteCounter(1, identifier: "uiTest.buddyJoinFinishedCount", in: app)
         openTab(identifier: "tab.home", in: app)
         foregroundInviteApp(app)
         waitForRoot("home", in: app, failureMessage: "Old invite reached the replacement account")
@@ -653,20 +655,20 @@ extension StillPointAppUITests {
 
     @MainActor
     private func foregroundInviteApp(_ app: XCUIApplication) {
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.wait(for: .runningBackgroundSuspended, timeout: 5))
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").activate()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.wait(for: .runningBackgroundSuspended, timeout: 5), "App did not background; state=\(app.state.rawValue)")
         app.activate()
     }
 
-    private func waitForInviteJoinCount(_ count: Int, in app: XCUIApplication) {
-        let marker = app.otherElements["uiTest.buddyJoinCount"]
+    private func waitForInviteCounter(_ count: Int, identifier: String = "uiTest.buddyJoinCount", in app: XCUIApplication) {
+        let marker = app.otherElements[identifier]
         XCTAssertTrue(marker.waitForExistence(timeout: 5))
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", String(count)), object: marker)
         XCTAssertEqual(XCTWaiter().wait(for: [expected], timeout: 20), .completed)
     }
 
     private func assertInviteJoinCountStays(_ count: Int, in app: XCUIApplication) {
-        waitForInviteJoinCount(count, in: app)
+        waitForInviteCounter(count, in: app)
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", String(count)), object: app.otherElements["uiTest.buddyJoinCount"])
         changed.isInverted = true
         XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 3), .completed)
