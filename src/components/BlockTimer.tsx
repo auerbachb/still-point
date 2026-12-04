@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { MindStateBar } from "./MindStateBar";
 import type { SoundPrefs } from "@/lib/audio";
 import { buildBlocks, countdownSeconds, usesMinuteBlocks, type BlockDef } from "@/lib/blockTimerGrid";
@@ -99,10 +99,7 @@ export function BlockTimer({
     cues,
   });
 
-  useEffect(() => {
-    // Read-modify-write so the #75 component toggles saved from Settings survive.
-    saveDisplayPrefs({ ...loadDisplayPrefs(), showTimer, sandAnimation: sandMode, sandScene });
-  }, [showTimer, sandMode, sandScene]);
+
 
   const useMinuteBlocks = usesMinuteBlocks(totalSeconds);
   const blocks = buildBlocks(totalSeconds);
@@ -328,7 +325,11 @@ export function BlockTimer({
         <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
           Timer scene
           <select aria-label="Timer scene" value={sandScene}
-            onChange={event => setSandScene(event.target.value === "toad" ? "toad" : "sand")}
+            onChange={event => {
+              const scene = event.target.value === "toad" ? "toad" : "sand";
+              setSandScene(scene);
+              saveDisplayPrefs({ ...loadDisplayPrefs(), sandScene: scene });
+            }}
             style={{ minHeight: 44, padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border-2)", background: "var(--surface-1)", color: "var(--fg)" }}>
             <option value="sand">Sand carrier</option>
             <option value="toad">Toad and rocks</option>

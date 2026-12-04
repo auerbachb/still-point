@@ -20,13 +20,15 @@ struct SettingsSessionScreenSection: View {
                 .tracking(2)
 
             VStack(alignment: .leading, spacing: SPSpacing.s3) {
-                Picker("Timer display", selection: $displayMode) {
+                Picker("Timer display", selection: Binding(
+                    get: { displayMode },
+                    set: { value in displayMode = value; TimerDisplayModePrefs.save(value) }
+                )) {
                     ForEach(TimerDisplayMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
                 }
                 .pickerStyle(.menu)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("settings.timerDisplayMode")
-                .onChange(of: displayMode) { _, mode in TimerDisplayModePrefs.save(mode) }
                 Text(displayMode.detail).font(.caption).foregroundStyle(.secondary)
                 Text("Saved on this device for your next sit. Minimal view always shows a number.")
                     .font(.caption).foregroundStyle(.secondary)

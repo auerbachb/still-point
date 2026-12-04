@@ -634,13 +634,15 @@ struct SessionView: View {
                 Spacer(minLength: 0)
             } else {
                 sandToggleButton
-                Picker("Timer display", selection: $displayMode) {
+                Picker("Timer display", selection: Binding(
+                    get: { displayMode },
+                    set: { value in displayMode = value; TimerDisplayModePrefs.save(value) }
+                )) {
                     ForEach(TimerDisplayMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
                 }
                 .pickerStyle(.menu)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("session.timerDisplayMode")
-                .onChange(of: displayMode) { _, value in TimerDisplayModePrefs.save(value) }
                 if !minimalView && displayMode == .carrier {
                     Picker("Timer scene", selection: $sandScene) {
                         Text("Sand carrier").tag(TimerDisplayPrefs.Scene.sand)
