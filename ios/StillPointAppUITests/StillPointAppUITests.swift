@@ -793,6 +793,31 @@ final class StillPointAppUITests: XCTestCase {
     /// still takes a tap and a second tap.
     @MainActor
     func testMoodShiftCellsAreFortyFourPointTargetsInsideTheWindow() throws {
+        try verifyMoodShiftCells(expectedWidth: nil)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt375Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 375)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt393Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 393)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt430Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 430)
+    }
+
+    @MainActor
+    func testMoodShiftCellsAt440Points() throws {
+        try verifyMoodShiftCells(expectedWidth: 440)
+    }
+
+    @MainActor
+    private func verifyMoodShiftCells(expectedWidth: CGFloat?) throws {
         let app = finishSitToCompletion(forceCreateSessionFailure: false)
         let cells = moodRatingCells(in: app)
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "Mood ratings missing on a synced sit")
@@ -815,7 +840,9 @@ final class StillPointAppUITests: XCTestCase {
 
         let before = app.buttons["completion.moodMatrix.calm.before.1"]
         let after = app.buttons["completion.moodMatrix.calm.after.1"]
-        print("Issue965 viewport width=\(Int(window.width))pt; cells=\(all.count)")
+        if let expectedWidth {
+            XCTAssertEqual(window.width, expectedWidth, accuracy: 0.01, "The requested simulator width must actually be exercised")
+        }
         // #964 enlarged cells to 44pt: all current iPhones now stack. The
         // former 440pt side-by-side expectation in #965 is no longer valid.
         if window.width < 548 {
