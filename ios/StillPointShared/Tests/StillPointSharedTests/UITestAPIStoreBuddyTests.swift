@@ -109,6 +109,17 @@ final class UITestAPIStoreBuddyTests {
         #expect((error as? APIError)?.status == 401)
     }
 
+    @Test func testNewSignupCannotReadThePreviousAccountsGuestSeat() async throws {
+        let store = try makeStore(outcome: nil)
+        let first = try #require(try await store.me())
+        let sessionId = try await store.joinBuddySession(token: "first-account-invite")
+        _ = await store.logout()
+        let second = await store.signup(email: "other@example.test", username: "other_account", password: "other-password")
+        #expect(second.id != first.id)
+        #expect(second.username == "other_account")
+        #expect((await snapshotError(store, sessionId: sessionId) as? APIError)?.status == 404)
+    }
+
     private func snapshotError(_ store: UITestAPIStore, sessionId: String) async -> Error? {
         do {
             _ = try await store.getBuddySnapshot(sessionId: sessionId)
