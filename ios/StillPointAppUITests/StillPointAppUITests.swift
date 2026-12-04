@@ -806,8 +806,9 @@ final class StillPointAppUITests: XCTestCase {
         XCTAssertEqual(all.count, 6 * 2 * 5, "Every Mood Shift cell")
         for cell in all {
             let frame = cell.frame
-            XCTAssertGreaterThanOrEqual(frame.width, 44, "\(cell.identifier) width")
-            XCTAssertGreaterThanOrEqual(frame.height, 44, "\(cell.identifier) height")
+            // AX frame subtraction can report 43.999999999999986 for 44pt.
+            XCTAssertGreaterThanOrEqual(frame.width + 0.001, 44, "\(cell.identifier) width")
+            XCTAssertGreaterThanOrEqual(frame.height + 0.001, 44, "\(cell.identifier) height")
             XCTAssertGreaterThanOrEqual(frame.minX, window.minX, "\(cell.identifier) cut off on the left")
             XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "\(cell.identifier) cut off on the right")
         }
