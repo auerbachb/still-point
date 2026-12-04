@@ -42,7 +42,7 @@ private struct JournalInsightsView: View {
     private var characters: Int { notes.reduce(0) { $0 + $1.text.utf16.count } }
     private var valid: Bool { !notes.isEmpty && notes.count <= 30 && characters <= 16_000 && notes.allSatisfy { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
     private var providerLabel: String { model.status?.providerLabel ?? "the configured provider" }
-    private var canAnalyze: Bool { valid && consent && !model.busy && (model.status?.remaining ?? 0) > 0 && model.status?.provider != nil }
+    private var canAnalyze: Bool { model.status?.configured == true && valid && consent && !model.busy && (model.status?.remaining ?? 0) > 0 && model.status?.provider != nil }
 
     var body: some View {
         NavigationStack {
@@ -71,7 +71,9 @@ private struct JournalInsightsView: View {
     private var privacySection: some View {
         Section("Reflect on selected notes") {
             Text("Choose the notes you want to share with \(providerLabel). Selected text, entry types and practice-day numbers go to the provider; account details are excluded.")
-            Link("Provider data-use terms apply", destination: URL(string: model.status?.provider == .gemini ? "https://ai.google.dev/gemini-api/terms" : "https://platform.openai.com/docs/guides/your-data")!)
+            if let provider = model.status?.provider {
+                Link("Provider data-use terms apply", destination: URL(string: provider == .gemini ? "https://ai.google.dev/gemini-api/terms" : "https://platform.openai.com/docs/guides/your-data")!)
+            } else { Text("Reflections are not available right now.").foregroundStyle(.secondary) }
             Text("Select up to 30 notes and 16,000 characters. Reflections appear temporarily here and are not saved by Still Point.").font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -99,10 +101,10 @@ private struct JournalInsightsView: View {
         Section {
             if model.busy && !model.analyzing { ProgressView("Checking availability…") }
             Toggle("Send \(notes.count) selected \(notes.count == 1 ? "note" : "notes") to \(providerLabel) for this reflection", isOn: $consent)
-                .disabled(model.busy || !valid)
+                .disabled(model.busy || !valid || model.status?.provider == nil)
                 .accessibilityIdentifier("journalInsights.consent")
-            if let status = model.status {
-                Text("\(status.remaining ?? 0) of 3 requests left today. Resets \(resetLabel(status.resetAt)). Failed provider attempts count too.").font(.caption).foregroundStyle(.secondary)
+            if let status = model.status, status.configured, let remaining = status.remaining {
+                Text("\(remaining) of 3 requests left today. Resets \(resetLabel(status.resetAt)). Failed provider attempts count too.").font(.caption).foregroundStyle(.secondary)
                     .accessibilityIdentifier("journalInsights.remaining")
             }
             if let error = model.error {
