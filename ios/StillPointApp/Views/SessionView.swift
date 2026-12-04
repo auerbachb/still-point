@@ -602,6 +602,9 @@ struct SessionView: View {
                         SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds), scene: sandScene)
                     }
                 }
+                if !minimalView && displayMode == .blocks {
+                    Text("Session progress").font(SPFont.mono(14)).foregroundStyle(SPColor.fg2)
+                }
                 Text(vm.timeString)
                     .font(minimalView
                         ? SPFont.mono(min(width * 1.5 / CGFloat(String(vm.totalSeconds / 60).count + 3), height * 0.45), weight: .bold)
@@ -616,14 +619,13 @@ struct SessionView: View {
                     .opacity(sandShown || (!minimalView && displayMode == .blocks) ? 0 : 1)
                     .accessibilityHidden(true)
             }
+            .frame(height: !minimalView && displayMode == .blocks ? 44 : nil)
             .accessibilityRepresentation {
                 Text(vm.timeString)
                     .accessibilityIdentifier("session.timerLabel")
                     .accessibilityLabel("Time remaining \(vm.timeString)")
                     .accessibilityValue(sandShown ? (displayMode == .ambientFill ? "ambient" : "sand") : (!minimalView && displayMode == .blocks ? "blocks" : "digits"))
             }
-
-            .frame(height: !minimalView && displayMode == .blocks ? 1 : nil)
 
             // #669: minimal view is the countdown alone — everything below
             // it is chrome and goes away until the user taps to come back.

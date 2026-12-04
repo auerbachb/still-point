@@ -13,6 +13,7 @@ test("timer mode persists from Settings and switching keeps elapsed time @critic
   await tap(page.getByRole("button", { name: "Begin", exact: true }));
   await expect(page.locator('[data-session-component="block-grid"]')).toBeVisible();
   await expect(page.locator("[data-session-timer-digits]")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator("[data-session-timer-accessible]")).toContainText("remaining");
   await page.clock.runFor(5000);
   const before = await page.locator("[data-session-timer-digits]").textContent();
   await page.getByRole("combobox", { name: "Timer display", exact: true }).selectOption("number");

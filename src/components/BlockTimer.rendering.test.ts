@@ -130,6 +130,7 @@ describe("BlockTimer rendering", () => {
     });
     expect(digits(container).textContent).toBe("1:40");
     expect(digits(container).getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector("[data-session-timer-accessible]")?.textContent).toContain("1 minute 40 seconds remaining");
     expect(blockLabels(container).length).toBeGreaterThan(0);
     await act(async () => {
       picker.value = "number";

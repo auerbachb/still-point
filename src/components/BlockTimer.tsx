@@ -112,6 +112,7 @@ export function BlockTimer({
   const shownSeconds = countdownSeconds(elapsed, totalSeconds);
   const minutes = Math.floor(shownSeconds / 60);
   const seconds = shownSeconds % 60;
+  const remainingLabel = `${minutes} ${minutes === 1 ? "minute" : "minutes"} ${seconds} ${seconds === 1 ? "second" : "seconds"} remaining`;
 
   const renderBlock = (block: BlockDef) => {
     const blockEnd = block.startTime + block.duration;
@@ -208,10 +209,17 @@ export function BlockTimer({
                 border: 0,
               }}
             >
-              {minutes} minutes {seconds} seconds remaining
+              {remainingLabel}
             </span>
           </div>
         ) : (
+        <>
+        {mode === "blocks" && <div style={{ minHeight: 44, display: "flex", alignItems: "center", color: "var(--fg-2)", fontSize: 14 }}>
+          <span aria-hidden="true">Session progress</span>
+          <span data-session-timer-accessible style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}>
+            {remainingLabel}
+          </span>
+        </div>}
         <div
           data-session-timer-digits
           aria-hidden={!digitsVisible}
@@ -233,6 +241,7 @@ export function BlockTimer({
         >
           {minutes}:{seconds.toString().padStart(2, "0")}
         </div>
+        </>
         )}
         {!minimal && !visualVisible && (
         <button
