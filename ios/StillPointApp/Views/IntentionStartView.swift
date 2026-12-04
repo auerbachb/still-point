@@ -27,6 +27,7 @@ struct IntentionStartView: View {
                             TextEditor(text: $note).focused($noteFocused).frame(minHeight: 120)
                                 .padding(8).overlay(RoundedRectangle(cornerRadius: 8).stroke(SPColor.border1))
                                 .accessibilityIdentifier("intentionStart.note")
+                                .accessibilityLabel("Add an intention note (optional)")
                                 .disabled(saving)
                             if note.utf16.count > 2000 { Text("Use 2,000 characters or fewer.").foregroundStyle(.red) }
                             if useNoteInReminders {
