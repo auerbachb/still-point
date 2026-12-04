@@ -100,13 +100,18 @@ test.describe("completion screen autosave and return (#787)", () => {
     await ensureLoggedIn();
     await finishASitToCompletion(page);
 
-    // Edit and leave in the same breath: the 800 ms autosave has not fired, so
-    // only the return button's own flush can store these.
+    // Hold the debounce clock while performing real UI edits. Slow WebKit
+    // actionability/scroll checks can otherwise use up the 800 ms window and
+    // turn this into a test of autosave instead of Return's pending-edit flush.
+    const freezeAt = new Date(Date.now() + 60_000);
+    await page.clock.install({ time: new Date(freezeAt.getTime() - 60_000) });
+    await page.clock.pauseAt(freezeAt);
     await noteField(page).fill("left right away");
     await tap(page.getByRole("button", { name: "Energy after: 3" }));
     // Nothing has been stored yet: were the autosave to have fired already this
     // test would prove nothing about the return button, so fail loudly instead.
     expect(storedNote(mockApiState), "the debounce must not have fired before Return").toEqual([]);
+    expect(moodWrites, "mood must also remain pending before Return").toEqual([]);
     const returnButton = page.getByTestId("completion-return-bottom");
     await expect(returnButton).toHaveText("save and return to home");
     await tap(returnButton);

@@ -282,6 +282,15 @@ export default function StillPoint() {
     if (!user || !authChecked) return;
     const sessionParam = new URLSearchParams(window.location.search).get("session");
     if (sessionParam !== "quick" && sessionParam !== "standard") return;
+    // A catch-all segment change remounts this page. Keep the start request
+    // until the canonical Home route is mounted, then open and consume it.
+    if (rawTab === undefined) {
+      const pending = new URLSearchParams({ session: sessionParam });
+      const invite = new URLSearchParams(window.location.search).get("buddy")?.trim();
+      if (invite) pending.set("buddy", invite);
+      router.replace(`${pathForTab(DEFAULT_TAB)}?${pending.toString()}`);
+      return;
+    }
     setActiveSessionType(sessionParam);
     // #240: this deep-link path bypasses handleBegin, which normally sets the
     // track explicitly — without this, a stale `second` track from an earlier
@@ -308,6 +317,16 @@ export default function StillPoint() {
     const params = new URLSearchParams(window.location.search);
     const raw = params.get("buddy")?.trim();
     if (!raw) return;
+    // The sit deep-link effect above has scheduled its overlay for the next
+    // render. Do not navigate away before that overlay can hold the invite.
+    const pendingSit = params.get("session");
+    if (pendingSit === "quick" || pendingSit === "standard") return;
+    // Changing catch-all route segments remounts this page. Join on the Buddy
+    // route so the accepted room ID survives consuming the query parameter.
+    if (rawTab !== "buddy") {
+      router.replace(pathKeepingBuddyInvite(pathForTab("buddy"), window.location.search));
+      return;
+    }
 
     buddyInviteInFlight.current = true;
     let cancelled = false;
