@@ -10,6 +10,7 @@ import StillPointShared
 /// so they stay enabled while an account write is in flight.
 struct SettingsSessionScreenSection: View {
     @State private var displayMode = TimerDisplayModePrefs.load()
+    @State private var choosingDisplayMode = false
     private var store: SessionScreenPreferenceStore { SessionScreenPreferenceStore.shared }
 
     var body: some View {
@@ -20,15 +21,26 @@ struct SettingsSessionScreenSection: View {
                 .tracking(2)
 
             VStack(alignment: .leading, spacing: SPSpacing.s3) {
-                Picker("Timer display", selection: Binding(
-                    get: { displayMode },
-                    set: { value in displayMode = value; TimerDisplayModePrefs.save(value) }
-                )) {
-                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
+                Button { choosingDisplayMode = true } label: {
+                    HStack {
+                        Text("Timer display")
+                        Spacer()
+                        Text(displayMode.label).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Timer display")
+                .accessibilityValue(displayMode.label)
                 .accessibilityIdentifier("settings.timerDisplayMode")
+                .confirmationDialog("Timer display", isPresented: $choosingDisplayMode, titleVisibility: .visible) {
+                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in
+                        Button(mode.label) { displayMode = mode; TimerDisplayModePrefs.save(mode) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
                 Text(displayMode.detail).font(.caption).foregroundStyle(.secondary)
                 Text("Saved on this device for your next sit. Minimal view always shows a number.")
                     .font(.caption).foregroundStyle(.secondary)

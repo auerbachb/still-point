@@ -23,6 +23,8 @@ struct SessionView: View {
     /// persisted preference at init and written back when the toggle is tapped.
     @State private var sandScene = TimerDisplayPrefs.scene
     @State private var displayMode = TimerDisplayModePrefs.load()
+    @State private var choosingDisplayMode = false
+    @State private var choosingSandScene = false
     private var sandAnimation: Bool { displayMode == .carrier }
     /// #1203: measured height of the tracking bar and control panel. The estimate
     /// holds the first frame so the timer does not draw under the pills.
@@ -634,25 +636,48 @@ struct SessionView: View {
                 Spacer(minLength: 0)
             } else {
                 sandToggleButton
-                Picker("Timer display", selection: Binding(
-                    get: { displayMode },
-                    set: { value in displayMode = value; TimerDisplayModePrefs.save(value) }
-                )) {
-                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
-                }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("session.timerDisplayMode")
-                if !minimalView && displayMode == .carrier {
-                    Picker("Timer scene", selection: $sandScene) {
-                        Text("Sand carrier").tag(TimerDisplayPrefs.Scene.sand)
-                        Text("Toad and rocks").tag(TimerDisplayPrefs.Scene.toad)
+                Button { choosingDisplayMode = true } label: {
+                    HStack {
+                        Text("Timer display")
+                        Spacer()
+                        Text(displayMode.label)
                     }
-                    .pickerStyle(.menu)
+                    .font(SPFont.mono(13))
+                    .foregroundStyle(SPColor.fg2)
                     .frame(minHeight: 44)
-                    .accessibilityIdentifier("session.sandScene")
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Timer display")
+                .accessibilityValue(displayMode.label)
+                .accessibilityIdentifier("session.timerDisplayMode")
+                .confirmationDialog("Timer display", isPresented: $choosingDisplayMode, titleVisibility: .visible) {
+                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in
+                        Button(mode.label) { displayMode = mode; TimerDisplayModePrefs.save(mode) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
+                if displayMode == .carrier {
+                    Button { choosingSandScene = true } label: {
+                        HStack {
+                            Text("Timer scene")
+                            Spacer()
+                            Text(sandScene == .toad ? "Toad and rocks" : "Sand carrier")
+                        }
+                        .font(SPFont.mono(13))
+                        .foregroundStyle(SPColor.fg2)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Timer scene")
                     .accessibilityValue(sandScene == .toad ? "Toad and rocks" : "Sand carrier")
-                    .onChange(of: sandScene) { _, value in TimerDisplayPrefs.setScene(value) }
+                    .accessibilityIdentifier("session.sandScene")
+                    .confirmationDialog("Timer scene", isPresented: $choosingSandScene, titleVisibility: .visible) {
+                        Button("Sand carrier") { sandScene = .sand; TimerDisplayPrefs.setScene(.sand) }
+                        Button("Toad and rocks") { sandScene = .toad; TimerDisplayPrefs.setScene(.toad) }
+                        Button("Cancel", role: .cancel) {}
+                    }
                 }
 
                 // #75: each optional component is dropped from the tree when hidden,

@@ -113,9 +113,11 @@ describe("BlockTimer rendering", () => {
   });
 
   it("keeps server-synced buddy timers numeric despite a saved toad choice", async () => {
-    localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ sandAnimation: true, sandScene: "toad" }));
+    localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ sandAnimation: true, sandScene: "toad", showBlockGrid: false }));
     const { container } = await mount({ totalSeconds: 130, isActive: false, controlledElapsed: 10 });
     expect(digits(container).textContent).toBe("2:00");
+    expect(container.querySelector('button[aria-label="Hide numerical timer"]')).toBeNull();
+    expect(blockLabels(container)).toEqual([]);
     expect(container.querySelector("[data-timer-scene]")).toBeNull();
     expect(container.querySelector('select[aria-label="Timer scene"]')).toBeNull();
   });

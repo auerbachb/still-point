@@ -69,8 +69,9 @@ Temporary minimal view means **Number only for this sit's current view**, preser
 the saved mode. This preserves today's reliable, readable escape hatch. Returning
 to full view restores the chosen mode. A later design can offer a minimal form of
 each renderer after user review; this proposal does not silently change that
-contract. Buddy sessions initially resolve to Number + blocks using their shared
-clock, retain the stored solo choice, and restore it on a supported solo sit.
+contract. Buddy sessions keep their existing numeric timer, shared clock and component
+visibility. Display choices and hide shortcuts apply to solo sessions; a buddy
+sit retains the stored solo choice and restores it on a supported solo sit.
 
 ## Shared extension model
 

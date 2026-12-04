@@ -74,11 +74,11 @@ export function BlockTimer({
   // #75: optional components follow the saved toggles; minimal view hides them all.
   const [sessionPrefs] = useState(loadDisplayPrefs);
   const visible = resolveSessionComponentVisibility(sessionPrefs, minimal);
-  if (!minimal && mode !== "carrier" && mode !== "ambient-fill") visible.blockGrid = mode !== "number";
   // #662: the sand animation is a solo-sit option; buddy sits (server-synced clocks) keep digits.
-  const sandAvailable = !minimal && syncClock === undefined && controlledElapsed === undefined;
-  const sandVisible = sandAvailable && sandMode;
-  const visualVisible = sandAvailable && (mode === "carrier" || mode === "ambient-fill");
+  const soloDisplayAvailable = !minimal && syncClock === undefined && controlledElapsed === undefined;
+  if (soloDisplayAvailable && mode !== "carrier" && mode !== "ambient-fill") visible.blockGrid = mode !== "number";
+  const sandVisible = soloDisplayAvailable && sandMode;
+  const visualVisible = soloDisplayAvailable && (mode === "carrier" || mode === "ambient-fill");
   const blockSize = isMobile ? 56 : 75;
   const blockLabelSize = isMobile ? 13 : 17;
   const blockGap = 11;
@@ -240,7 +240,7 @@ export function BlockTimer({
         </div>
         </>
         )}
-        {!minimal && !visualVisible && (
+        {soloDisplayAvailable && !visualVisible && (
         <button
           type="button"
           aria-pressed={showTimer}
@@ -270,7 +270,7 @@ export function BlockTimer({
           {showTimer ? "hide" : "show"}
         </button>
         )}
-        {sandAvailable && (
+        {soloDisplayAvailable && (
         <button
           type="button"
           aria-pressed={visualVisible}
@@ -309,7 +309,7 @@ export function BlockTimer({
         )}
       </div>
 
-      {sandAvailable && (
+      {soloDisplayAvailable && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
           Timer display
           <select aria-label="Timer display" value={displayMode} onChange={event => chooseMode(event.target.value as TimerDisplayMode)}
@@ -319,7 +319,7 @@ export function BlockTimer({
         </label>
       )}
       {!minimal && mode !== displayMode && (
-        <p style={{ color: "var(--fg-3)", fontSize: 13 }}>Buddy sits use Number + blocks; your solo display choice is saved.</p>
+        <p style={{ color: "var(--fg-3)", fontSize: 13 }}>Buddy sits keep their numeric timer; your solo display choice is saved.</p>
       )}
       {sandVisible && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
