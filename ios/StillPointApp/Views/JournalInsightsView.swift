@@ -35,6 +35,7 @@ private struct JournalInsightsView: View {
     let thoughts: [ThoughtDTO]
     @State private var selected: Set<String> = []
     @State private var consent = false
+    @State private var expandedSources: Set<Int> = []
     @State private var requestTask: Task<Void, Never>?
     @AccessibilityFocusState private var focusResult: Bool
     @Environment(\.dismiss) private var dismiss
@@ -54,6 +55,7 @@ private struct JournalInsightsView: View {
                     if let result = model.result { reflectionSections(result) }
                 }
                 .onChange(of: model.result != nil) { _, present in
+                    expandedSources = []
                     if present { proxy.scrollTo("reflection", anchor: .top); focusResult = true }
                 }
             }
@@ -137,7 +139,24 @@ private struct JournalInsightsView: View {
         ForEach(Array(result.insight.themes.enumerated()), id: \.offset) { index, theme in
             Section {
                 Text(verbatim: theme.observation)
-                DisclosureGroup("Source \(theme.noteRefs.count == 1 ? "note" : "notes") \(theme.noteRefs.map { String($0) }.joined(separator: ", "))") {
+                Button {
+                    if expandedSources.contains(index) { expandedSources.remove(index) }
+                    else { expandedSources.insert(index) }
+                } label: {
+                    HStack {
+                        Text("Source \(theme.noteRefs.count == 1 ? "note" : "notes") \(theme.noteRefs.map { String($0) }.joined(separator: ", "))")
+                        Spacer()
+                        Image(systemName: expandedSources.contains(index) ? "chevron.up" : "chevron.down")
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(expandedSources.contains(index) ? "Expanded" : "Collapsed")
+                .accessibilityHint("Shows or hides the original selected journal notes.")
+                .accessibilityIdentifier("journalInsights.sources.\(index)")
+                if expandedSources.contains(index) {
                     ForEach(theme.noteRefs, id: \.self) { ref in
                         if ref >= 1 && ref <= model.resultNotes.count {
                             Text(verbatim: "\(ref). \(model.resultNotes[ref - 1].text)")
@@ -145,7 +164,6 @@ private struct JournalInsightsView: View {
                         }
                     }
                 }
-                .accessibilityIdentifier("journalInsights.sources.\(index)")
             } header: { Text(verbatim: theme.title) }
         }
         Section("A question to sit with") { Text(verbatim: result.insight.reflectionQuestion) }

@@ -21,6 +21,7 @@ extension StillPointAppUITests {
         let sources = app.buttons["journalInsights.sources.0"]
         revealJournalControl(sources, in: app)
         tapByStableCenter(sources, in: app)
+        XCTAssertEqual(sources.value as? String, "Expanded")
         revealJournalControl(app.staticTexts["journalInsights.source.1"], in: app)
         XCTAssertTrue(app.staticTexts["journalInsights.source.1"].exists)
         XCTAssertTrue(app.staticTexts["journalInsights.source.1"].label.contains("I keep planning tomorrow"))
