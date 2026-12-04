@@ -18,10 +18,11 @@ extension StillPointAppUITests {
         XCTAssertTrue(create.isEnabled)
         tapByStableCenter(create, in: app)
         XCTAssertTrue(app.staticTexts["journalInsights.result"].waitForExistence(timeout: 10))
-        let sources = app.descendants(matching: .any).matching(identifier: "journalInsights.sources.0").firstMatch
+        let sources = app.buttons["journalInsights.sources.0"]
         revealJournalControl(sources, in: app)
         tapByStableCenter(sources, in: app)
-        XCTAssertTrue(app.staticTexts["journalInsights.source.1"].waitForExistence(timeout: 5))
+        revealJournalControl(app.staticTexts["journalInsights.source.1"], in: app)
+        XCTAssertTrue(app.staticTexts["journalInsights.source.1"].exists)
         XCTAssertTrue(app.staticTexts["journalInsights.source.1"].label.contains("I keep planning tomorrow"))
         XCTAssertFalse(app.staticTexts["journalInsights.source.2"].exists)
         tapByStableCenter(app.buttons["journalInsights.close"], in: app)
