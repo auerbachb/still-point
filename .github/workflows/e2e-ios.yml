@@ -100,7 +100,7 @@ jobs:
             tests=(testIssue787_completionAutosavesAndSurvivesRelaunch)
           fi
           if [[ "$FEATURE_REF" == 'issue-965-mood-matrix-verification' ]]; then
-            tests=(testMoodShiftCellsAreFortyFourPointTargetsInsideTheWindow)
+            tests=("testMoodShiftCellsAt${MOOD_WIDTH}Points")
           fi
           flags=()
           for test_name in "${tests[@]}"; do
