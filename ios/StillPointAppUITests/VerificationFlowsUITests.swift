@@ -36,7 +36,7 @@ extension StillPointAppUITests {
 
         let relaunched = makeApp(seedAuthenticated: true, resetStore: false, forceProgressTab: true)
         relaunched.launch()
-        XCTAssertTrue(relaunched.staticTexts["history.title"].waitForExistence(timeout: launchTimeout))
+        XCTAssertTrue(relaunched.staticTexts["history.title"].waitForExistence(timeout: 30))
         openHistoryJourneyView(in: relaunched)
         let row = relaunched.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history.session.")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
