@@ -10,7 +10,7 @@ import { useElapsedClock, type SyncClock } from "@/lib/useElapsedClock";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useSessionCues } from "@/lib/useSessionCues";
 import { loadTimerDisplayMode, saveTimerDisplayMode, resolvedTimerDisplayMode, TIMER_DISPLAY_MODES, type TimerDisplayMode } from "@/lib/timerDisplayMode";
-import { SandCarrier } from "./SandCarrier";
+import { AmbientFill, SandCarrier } from "./SandCarrier";
 
 type BlockTimerProps = {
   totalSeconds: number;
@@ -74,10 +74,11 @@ export function BlockTimer({
   // #75: optional components follow the saved toggles; minimal view hides them all.
   const [sessionPrefs] = useState(loadDisplayPrefs);
   const visible = resolveSessionComponentVisibility(sessionPrefs, minimal);
-  if (!minimal && mode !== "carrier") visible.blockGrid = mode !== "number";
+  if (!minimal && mode !== "carrier" && mode !== "ambient-fill") visible.blockGrid = mode !== "number";
   // #662: the sand animation is a solo-sit option; buddy sits (server-synced clocks) keep digits.
   const sandAvailable = !minimal && syncClock === undefined && controlledElapsed === undefined;
   const sandVisible = sandAvailable && sandMode;
+  const visualVisible = sandAvailable && (mode === "carrier" || mode === "ambient-fill");
   const blockSize = isMobile ? 56 : 75;
   const blockLabelSize = isMobile ? 13 : 17;
   const blockGap = 11;
@@ -189,10 +190,11 @@ export function BlockTimer({
           alignItems: "center",
         }}
       >
-        {sandVisible ? (
+        {visualVisible ? (
           // #662: the inset keeps the carrier and piles clear of the side "sand" toggle.
-          <div data-session-timer-sand style={{ width: "100%", position: "relative", paddingInline: "72px" }}>
-            <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} scene={sandScene} />
+          <div data-session-timer-sand={sandVisible ? true : undefined} data-session-timer-visual style={{ width: "100%", position: "relative", paddingInline: "72px" }}>
+            {mode === "ambient-fill" ? <AmbientFill elapsed={elapsed} totalSeconds={totalSeconds} />
+              : <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} scene={sandScene} />}
             <span
               style={{
                 position: "absolute",
@@ -232,7 +234,7 @@ export function BlockTimer({
           {minutes}:{seconds.toString().padStart(2, "0")}
         </div>
         )}
-        {!minimal && !sandVisible && (
+        {!minimal && !visualVisible && (
         <button
           type="button"
           aria-pressed={showTimer}
@@ -265,10 +267,10 @@ export function BlockTimer({
         {sandAvailable && (
         <button
           type="button"
-          aria-pressed={sandMode}
-          aria-label={sandMode ? "Show numerical timer" : "Show sand animation"}
+          aria-pressed={visualVisible}
+          aria-label={visualVisible ? "Show numerical timer" : "Show sand animation"}
           onClick={() => {
-            if (sandMode) {
+            if (visualVisible) {
               // Returning to digits always shows them, even if they were hidden before the sand view.
               chooseMode(sessionPrefs.showBlockGrid ? "number-blocks" : "number");
             } else {
@@ -293,10 +295,10 @@ export function BlockTimer({
             minHeight: "44px",
             minWidth: "44px",
             transition: "opacity 0.2s, border-color 0.2s, color 0.2s",
-            opacity: sandMode ? 0.9 : 1,
+            opacity: visualVisible ? 0.9 : 1,
           }}
         >
-          {sandMode ? "digits" : "sand"}
+          {visualVisible ? "digits" : "sand"}
         </button>
         )}
       </div>

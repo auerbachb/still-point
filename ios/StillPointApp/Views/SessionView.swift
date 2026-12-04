@@ -36,7 +36,7 @@ struct SessionView: View {
     /// #75: which optional components render. Minimal view overrides the saved toggles.
     private var screenVisibility: SessionScreenPrefs {
         var prefs = vm.sessionScreenPrefs.resolved(minimal: minimalView)
-        if !minimalView && displayMode != .carrier { prefs.showBlockGrid = displayMode != .number }
+        if !minimalView && displayMode != .carrier && displayMode != .ambientFill { prefs.showBlockGrid = displayMode != .number }
         return prefs
     }
     /// Drives the fade-out "tap to come back" hint each time minimal view is entered.
@@ -391,17 +391,17 @@ struct SessionView: View {
     /// Sand replaces the digits only in the full view. Minimal view always shows digits
     /// and leaves the saved preference alone.
     private var sandShown: Bool {
-        sandAnimation && !minimalView
+        (sandAnimation || displayMode == .ambientFill) && !minimalView
     }
 
     /// Labeled switch between the sand carrier and the digits. Writes the preference, so
     /// the choice carries into the next sit. 44 pt target, outside the hold-gesture area.
     private var sandToggleButton: some View {
         Button {
-            displayMode = sandAnimation ? (vm.sessionScreenPrefs.showBlockGrid ? .numberBlocks : .number) : .carrier
+            displayMode = (sandAnimation || displayMode == .ambientFill) ? (vm.sessionScreenPrefs.showBlockGrid ? .numberBlocks : .number) : .carrier
             TimerDisplayModePrefs.save(displayMode)
         } label: {
-            Text(sandAnimation ? "Show digits" : "Show sand timer")
+            Text((sandAnimation || displayMode == .ambientFill) ? "Show digits" : "Show sand timer")
                 .font(SPFont.mono(13))
                 .foregroundStyle(Color(SPColor.fg2))
                 .frame(minHeight: 44)
@@ -596,7 +596,11 @@ struct SessionView: View {
             // label still answer VoiceOver and UI tests.
             ZStack {
                 if sandShown {
-                    SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds), scene: sandScene)
+                    if displayMode == .ambientFill {
+                        AmbientFillView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds))
+                    } else {
+                        SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds), scene: sandScene)
+                    }
                 }
                 Text(vm.timeString)
                     .font(minimalView
@@ -616,7 +620,7 @@ struct SessionView: View {
                 Text(vm.timeString)
                     .accessibilityIdentifier("session.timerLabel")
                     .accessibilityLabel("Time remaining \(vm.timeString)")
-                    .accessibilityValue(sandShown ? "sand" : (!minimalView && displayMode == .blocks ? "blocks" : "digits"))
+                    .accessibilityValue(sandShown ? (displayMode == .ambientFill ? "ambient" : "sand") : (!minimalView && displayMode == .blocks ? "blocks" : "digits"))
             }
 
             .frame(height: !minimalView && displayMode == .blocks ? 1 : nil)
@@ -635,7 +639,7 @@ struct SessionView: View {
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("session.timerDisplayMode")
                 .onChange(of: displayMode) { _, value in TimerDisplayModePrefs.save(value) }
-                if sandShown {
+                if !minimalView && displayMode == .carrier {
                     Picker("Timer scene", selection: $sandScene) {
                         Text("Sand carrier").tag(TimerDisplayPrefs.Scene.sand)
                         Text("Toad and rocks").tag(TimerDisplayPrefs.Scene.toad)

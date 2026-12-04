@@ -21,3 +21,23 @@ test("timer mode persists from Settings and switching keeps elapsed time @critic
   await expect(page.locator('[data-session-component="block-grid"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+for (const reduced of [false, true]) {
+  test(`ambient fill is a stationary shape with reduced motion=${reduced} @critical`, async ({ page, ensureLoggedIn }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+    await page.clock.install();
+    await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: "Begin", exact: true }));
+    await page.getByRole("combobox", { name: "Timer display", exact: true }).selectOption("ambient-fill");
+    const scene = page.locator('[data-timer-scene="ambient-fill"]');
+    await expect(scene).toBeVisible();
+    const outline = await scene.locator("circle").last().boundingBox();
+    const initial = Number(await scene.locator("rect").getAttribute("height"));
+    await page.clock.runFor(3000);
+    expect(Number(await scene.locator("rect").getAttribute("height"))).toBeGreaterThan(initial);
+    expect(await scene.locator("circle").last().boundingBox()).toEqual(outline);
+    await expect(page.locator("[data-session-timer-visual]")).toContainText("remaining");
+    await expect(page.getByRole("combobox", { name: "Timer scene", exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}

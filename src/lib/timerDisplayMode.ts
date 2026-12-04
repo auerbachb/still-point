@@ -5,6 +5,7 @@ export const TIMER_DISPLAY_MODES = [
   { id: "blocks", label: "Blocks", description: "Milestones without large changing digits." },
   { id: "number-blocks", label: "Number + blocks", description: "Exact time and progress milestones." },
   { id: "carrier", label: "Carrier", description: "Sand or rocks move between piles as time passes." },
+  { id: "ambient-fill", label: "Ambient fill", description: "A stationary circle fills as time passes, without a breathing rhythm." },
 ] as const;
 export type TimerDisplayMode = typeof TIMER_DISPLAY_MODES[number]["id"];
 export const TIMER_DISPLAY_MODE_KEY = "stillpoint_timer_display_mode";
@@ -37,4 +38,10 @@ export function saveTimerDisplayMode(mode: TimerDisplayMode): void {
 export function resolvedTimerDisplayMode(mode: TimerDisplayMode, minimal: boolean, buddy: boolean): TimerDisplayMode {
   if (minimal) return "number";
   return buddy ? DEFAULT_TIMER_DISPLAY_MODE : mode;
+}
+
+/** Shared progress contract for the ambient renderer; no clock or session side effects. */
+export function timerFillFraction(elapsed: number, total: number): number {
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(elapsed)) return 0;
+  return Math.min(1, Math.max(0, elapsed / total));
 }

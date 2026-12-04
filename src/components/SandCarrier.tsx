@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { timerFillFraction } from "@/lib/timerDisplayMode";
 import { sandProgress } from "@/lib/sandProgress";
 
 type SandCarrierProps = {
@@ -127,4 +128,17 @@ function RockPile({ centerX, fraction, color }: { centerX: number; fraction: num
         rx={13} ry={8} stroke="var(--surface-1)" strokeWidth={1} />
     )))}
   </g>;
+}
+
+/** A bounded stationary shape. The session supplies time; there is no extra animation loop. */
+export function AmbientFill({ elapsed, totalSeconds }: { elapsed: number; totalSeconds: number }) {
+  const clipId = useId();
+  const fraction = timerFillFraction(elapsed, totalSeconds);
+  return <svg viewBox="0 0 120 120" width="100%" aria-hidden="true" focusable="false"
+    data-timer-scene="ambient-fill" style={{ display: "block", maxWidth: "min(160px, 100%)", margin: "0 auto" }}>
+    <defs><clipPath id={clipId}><circle cx={60} cy={60} r={46} /></clipPath></defs>
+    <rect x={14} y={106 - 92 * fraction} width={92} height={92 * fraction}
+      fill="var(--accent-green)" clipPath={`url(#${clipId})`} />
+    <circle cx={60} cy={60} r={46} fill="none" stroke="var(--fg-3)" strokeWidth={2} />
+  </svg>;
 }

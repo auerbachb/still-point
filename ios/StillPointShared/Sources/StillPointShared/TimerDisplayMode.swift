@@ -4,6 +4,7 @@ public enum TimerDisplayMode: String, CaseIterable, Sendable {
     case number, blocks
     case numberBlocks = "number-blocks"
     case carrier
+    case ambientFill = "ambient-fill"
 
     public var label: String {
         switch self {
@@ -11,6 +12,7 @@ public enum TimerDisplayMode: String, CaseIterable, Sendable {
         case .blocks: return "Blocks"
         case .numberBlocks: return "Number + blocks"
         case .carrier: return "Carrier"
+        case .ambientFill: return "Ambient fill"
         }
     }
     public var detail: String {
@@ -19,6 +21,7 @@ public enum TimerDisplayMode: String, CaseIterable, Sendable {
         case .blocks: return "Milestones without large changing digits."
         case .numberBlocks: return "Exact time and progress milestones."
         case .carrier: return "Sand or rocks move between piles as time passes."
+        case .ambientFill: return "A stationary circle fills as time passes, without a breathing rhythm."
         }
     }
     public func resolved(minimal: Bool, buddy: Bool = false) -> TimerDisplayMode {
@@ -45,4 +48,11 @@ public enum TimerDisplayModePrefs {
     }
     public static func reset(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: key) }
     private struct Record: Codable { let version: Int; let mode: String }
+}
+
+public enum TimerDisplayProgress {
+    public static func fillFraction(elapsed: Double, total: Double) -> Double {
+        guard total.isFinite, total > 0, elapsed.isFinite else { return 0 }
+        return min(1, max(0, elapsed / total))
+    }
 }

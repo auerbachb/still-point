@@ -94,12 +94,12 @@ struct SettingsSessionScreenSection: View {
     private func binding(_ field: SessionScreenField) -> Binding<Bool> {
         Binding(
             get: {
-                if field == .blockGrid && displayMode != .carrier { return displayMode != .number }
+                if field == .blockGrid && displayMode != .carrier && displayMode != .ambientFill { return displayMode != .number }
                 return field.value(in: store.prefs)
             },
             set: { value in
                 store.setValue(value, for: field)
-                if field == .blockGrid && displayMode != .carrier {
+                if field == .blockGrid && displayMode != .carrier && displayMode != .ambientFill {
                     displayMode = value ? (displayMode == .blocks ? .blocks : .numberBlocks) : .number
                     TimerDisplayModePrefs.save(displayMode)
                 }

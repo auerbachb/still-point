@@ -153,10 +153,10 @@ change to the mode/fallback contract before shipping it.
 
 ## Implementation status
 
-#1280 implements the first two follow-ups with Number, Blocks, Number + blocks
-and Carrier. The versioned mode record is separate from the legacy component
+#1280 implements the first two follow-ups with Number, Blocks, Number + blocks,
+Carrier and Ambient fill. The versioned mode record is separate from the legacy component
 record. Reading a legacy choice migrates its effective presentation without
 deleting the old record; only an explicit selection writes the new record.
 Static modes own their block grid. Carrier keeps the separately saved optional
 grid setting. Existing show/hide shortcuts remain alongside the mode selector.
-Ambient fill remains #1278; no performance or physical-device result is implied.
+Ambient fill also implements the renderer/model portion of #1278. It shares normalized progress fixtures, adds no clock or implicit animation, and remains opt-in. The real-device energy and owner aesthetic checks in #1278 are unverified; no performance or physical-device result is implied.

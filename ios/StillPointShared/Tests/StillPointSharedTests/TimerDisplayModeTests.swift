@@ -4,6 +4,8 @@ import Testing
 
 struct TimerDisplayModeTests {
     private struct Fixture: Decodable {
+        let progress: [Progress]
+        struct Progress: Decodable { let elapsed: Double; let total: Double; let expected: Double }
         let ids: [String]
         let fallbacks: [Fallback]
         struct Fallback: Decodable { let mode: String; let minimal: Bool; let buddy: Bool; let expected: String }
@@ -11,6 +13,11 @@ struct TimerDisplayModeTests {
     @Test func sharedDescriptorsAndFallbacks() throws {
         let fixture = try SharedFixtures.load("timerDisplayModes.json", as: Fixture.self)
         #expect(TimerDisplayMode.allCases.map(\.rawValue) == fixture.ids)
+        for c in fixture.progress {
+            #expect(TimerDisplayProgress.fillFraction(elapsed: c.elapsed, total: c.total) == c.expected)
+        }
+        #expect(TimerDisplayProgress.fillFraction(elapsed: .nan, total: 480) == 0)
+        #expect(TimerDisplayProgress.fillFraction(elapsed: 20, total: .infinity) == 0)
         for c in fixture.fallbacks {
             let mode = try #require(TimerDisplayMode(rawValue: c.mode))
             #expect(mode.resolved(minimal: c.minimal, buddy: c.buddy).rawValue == c.expected)

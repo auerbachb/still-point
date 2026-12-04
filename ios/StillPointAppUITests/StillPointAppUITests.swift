@@ -641,6 +641,12 @@ final class StillPointAppUITests: XCTestCase {
         tapByStableCenter(number, in: app)
         XCTAssertEqual(timer.value as? String, "digits")
         XCTAssertEqual(timer.label, before)
+        tapByStableCenter(picker, in: app)
+        let ambient = app.buttons["Ambient fill"]
+        XCTAssertTrue(ambient.waitForExistence(timeout: 5))
+        tapByStableCenter(ambient, in: app)
+        XCTAssertEqual(timer.value as? String, "ambient")
+        XCTAssertEqual(timer.label, before)
     }
 
     /// #1190: the opt-in sand timer keeps the accessible "Time remaining" label, and minimal

@@ -2,7 +2,7 @@
 import fixtures from "../../shared/test-fixtures/timerDisplayModes.json";
 import { beforeEach, expect, test } from "vitest";
 import { loadDisplayPrefs } from "./displayPrefs";
-import { TIMER_DISPLAY_MODES, type TimerDisplayMode, TIMER_DISPLAY_MODE_KEY, loadTimerDisplayMode, saveTimerDisplayMode, resolvedTimerDisplayMode } from "./timerDisplayMode";
+import { timerFillFraction, TIMER_DISPLAY_MODES, type TimerDisplayMode, TIMER_DISPLAY_MODE_KEY, loadTimerDisplayMode, saveTimerDisplayMode, resolvedTimerDisplayMode } from "./timerDisplayMode";
 beforeEach(() => localStorage.clear());
 test("migrates legacy choices without losing other component or scene preferences", () => {
   for (const [prefs, expected] of [
@@ -41,4 +41,10 @@ test("minimal and unsupported buddy contexts resolve without replacing the saved
 test("descriptors and context fallbacks match the shared native fixture", () => {
   expect(TIMER_DISPLAY_MODES.map(mode => mode.id)).toEqual(fixtures.ids);
   for (const c of fixtures.fallbacks) expect(resolvedTimerDisplayMode(c.mode as TimerDisplayMode, c.minimal, c.buddy)).toBe(c.expected);
+});
+
+test("ambient fill follows shared progress cases and ignores invalid numeric inputs", () => {
+  for (const c of fixtures.progress) expect(timerFillFraction(c.elapsed, c.total)).toBe(c.expected);
+  expect(timerFillFraction(NaN, 480)).toBe(0);
+  expect(timerFillFraction(20, Infinity)).toBe(0);
 });

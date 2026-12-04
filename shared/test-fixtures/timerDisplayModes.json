@@ -1,1 +1,88 @@
-{"ids":["number","blocks","number-blocks","carrier"],"fallbacks":[{"mode":"carrier","minimal":false,"buddy":true,"expected":"number-blocks"},{"mode":"blocks","minimal":true,"buddy":false,"expected":"number"},{"mode":"number","minimal":false,"buddy":true,"expected":"number-blocks"},{"mode":"carrier","minimal":false,"buddy":false,"expected":"carrier"}]}
+{
+  "ids": [
+    "number",
+    "blocks",
+    "number-blocks",
+    "carrier",
+    "ambient-fill"
+  ],
+  "fallbacks": [
+    {
+      "mode": "carrier",
+      "minimal": false,
+      "buddy": true,
+      "expected": "number-blocks"
+    },
+    {
+      "mode": "blocks",
+      "minimal": true,
+      "buddy": false,
+      "expected": "number"
+    },
+    {
+      "mode": "number",
+      "minimal": false,
+      "buddy": true,
+      "expected": "number-blocks"
+    },
+    {
+      "mode": "carrier",
+      "minimal": false,
+      "buddy": false,
+      "expected": "carrier"
+    },
+    {
+      "mode": "ambient-fill",
+      "minimal": false,
+      "buddy": true,
+      "expected": "number-blocks"
+    }
+  ],
+  "progress": [
+    {
+      "elapsed": 0,
+      "total": 480,
+      "expected": 0
+    },
+    {
+      "elapsed": 240,
+      "total": 480,
+      "expected": 0.5
+    },
+    {
+      "elapsed": 480,
+      "total": 480,
+      "expected": 1
+    },
+    {
+      "elapsed": 1200,
+      "total": 2400,
+      "expected": 0.5
+    },
+    {
+      "elapsed": 3000,
+      "total": 2400,
+      "expected": 1
+    },
+    {
+      "elapsed": -1,
+      "total": 480,
+      "expected": 0
+    },
+    {
+      "elapsed": 20,
+      "total": 0,
+      "expected": 0
+    },
+    {
+      "elapsed": 20,
+      "total": -10,
+      "expected": 0
+    },
+    {
+      "elapsed": 0.5,
+      "total": 2,
+      "expected": 0.25
+    }
+  ]
+}
