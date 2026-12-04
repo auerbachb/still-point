@@ -16,7 +16,7 @@ permissions:
   actions: read
 jobs:
   generate-and-diagnose:
-    if: github.event.inputs.mode != 'logs' && github.event.inputs.mode != 'asc'
+    if: github.event.inputs.mode != 'logs' && github.event.inputs.mode != 'asc' && github.event.inputs.mode != 'web_restart'
     runs-on: macos-26
     timeout-minutes: 35
     env:
@@ -120,6 +120,42 @@ jobs:
               if(!fs.existsSync(file)) continue;
               const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|passed|SUCCEEDED|Issue965 viewport/i.test(line));
               core.notice(file + '\n' + [...new Set(lines)].slice(-20).join('\n').slice(-20000));
+            }
+
+  verify-web-restart:
+    if: github.event.inputs.mode == 'web_restart'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      E2E_WEB_SETUP_USER: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: issue-1201-restart-verification
+          persist-credentials: false
+      - name: Record tested source
+        run: echo "::notice::Feature source $(git rev-parse HEAD)"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: timeout --kill-after=30s 7m npx playwright install --with-deps webkit
+      - name: Run WebKit process restart check
+        run: |
+          set -o pipefail
+          npx playwright test e2e/settings/issue-1201-process-restart.spec.ts --project mobile-webkit-iphone 2>&1 | tee /tmp/web-restart.log
+      - name: Expose bounded test result
+        if: always()
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const fs = require('fs');
+            if (fs.existsSync('/tmp/web-restart.log')) {
+              const lines = fs.readFileSync('/tmp/web-restart.log', 'utf8').split('\n').filter(line => /error|failed|passed/i.test(line));
+              core.notice(lines.slice(-20).join('\n').slice(-20000));
             }
 
   read-prior-critical:
