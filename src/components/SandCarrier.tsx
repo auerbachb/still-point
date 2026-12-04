@@ -6,6 +6,7 @@ import { sandProgress } from "@/lib/sandProgress";
 type SandCarrierProps = {
   elapsed: number;
   totalSeconds: number;
+  scene?: "sand" | "toad";
 };
 
 const VIEW_WIDTH = 320;
@@ -30,7 +31,7 @@ const BOB_HEIGHT = 2;
  *
  * Decorative: the caller provides the accessible remaining-time label.
  */
-export function SandCarrier({ elapsed, totalSeconds }: SandCarrierProps) {
+export function SandCarrier({ elapsed, totalSeconds, scene = "sand" }: SandCarrierProps) {
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export function SandCarrier({ elapsed, totalSeconds }: SandCarrierProps) {
 
   return (
     <svg
+      data-timer-scene={scene}
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
       width="100%"
       height={VIEW_HEIGHT}
@@ -71,7 +73,12 @@ export function SandCarrier({ elapsed, totalSeconds }: SandCarrierProps) {
         stroke="var(--border-2)"
         strokeWidth={1}
       />
-      <rect
+      {scene === "toad" ? (
+        <>
+          <RockPile centerX={SOURCE_CENTER_X} fraction={state.sourceFraction} color="var(--accent-amber)" />
+          <RockPile centerX={DESTINATION_CENTER_X} fraction={state.destinationFraction} color="var(--accent-green)" />
+        </>
+      ) : <><rect
         x={SOURCE_CENTER_X - PILE_WIDTH / 2}
         y={GROUND_Y - sourceHeight}
         width={PILE_WIDTH}
@@ -89,13 +96,35 @@ export function SandCarrier({ elapsed, totalSeconds }: SandCarrierProps) {
         fill="var(--accent-green)"
         opacity={0.6}
       />
-      <g transform={`translate(${carrierX} 0)`}>
+      </>}
+      {scene === "toad" ? (
+        <g data-timer-carrier transform={`translate(${carrierX} ${GROUND_Y - bob})`}>
+          <ellipse cx={-10} cy={-3} rx={7} ry={3} fill="var(--accent-green)" />
+          <ellipse cx={10} cy={-3} rx={7} ry={3} fill="var(--accent-green)" />
+          <ellipse cx={0} cy={-11} rx={13} ry={9} fill="var(--accent-green)" />
+          {[-6, 6].map(x => <g key={x}>
+            <circle cx={x} cy={-20} r={5} fill="var(--accent-green)" />
+            <circle cx={x} cy={-21} r={2} fill="var(--fg)" />
+          </g>)}
+          {carrying && <ellipse cx={0} cy={-30} rx={7} ry={5} fill="var(--accent-amber)" />}
+        </g>
+      ) : <g data-timer-carrier transform={`translate(${carrierX} 0)`}>
         {carrying && (
           <rect x={-6} y={headY - 14} width={12} height={6} rx={2} fill="var(--accent-amber)" opacity={0.8} />
         )}
         <circle cx={0} cy={headY} r={5} fill="var(--fg-2)" />
         <rect x={-5} y={headY + 6} width={10} height={16} rx={4} fill="var(--fg-3)" />
-      </g>
+      </g>}
     </svg>
   );
+}
+
+/** A stable ten-rock stack; only its height follows the existing pile fraction. */
+function RockPile({ centerX, fraction, color }: { centerX: number; fraction: number; color: string }) {
+  return <g transform={`translate(${centerX} ${GROUND_Y}) scale(1 ${fraction})`} fill={color} opacity={0.7}>
+    {[4, 3, 2, 1].flatMap((count, row) => Array.from({ length: count }, (_, column) => (
+      <ellipse key={`${row}-${column}`} cx={(column - (count - 1) / 2) * 23} cy={-7 - row * 14}
+        rx={13} ry={8} stroke="var(--surface-1)" strokeWidth={1} />
+    )))}
+  </g>;
 }

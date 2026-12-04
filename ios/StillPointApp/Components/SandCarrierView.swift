@@ -17,6 +17,7 @@ import SwiftUI
 struct SandCarrierView: View {
     let elapsed: Double
     let totalSeconds: Double
+    var scene: TimerDisplayPrefs.Scene = .sand
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -55,55 +56,84 @@ struct SandCarrierView: View {
             ground.addLine(to: CGPoint(x: size.width, y: Self.groundY * scale))
             context.stroke(ground, with: .color(SPColor.border2), lineWidth: max(1, scale))
 
-            // Source pile (amber) shrinks as sand leaves
-            let sourceRect = rect(
-                Self.sourceCenterX - Self.pileWidth / 2,
-                Self.groundY - sourceHeight,
-                Self.pileWidth,
-                sourceHeight
-            )
-            context.fill(
-                Path(roundedRect: sourceRect, cornerRadius: 8 * scale),
-                with: .color(SPColor.amber.opacity(0.6))
-            )
-
-            // Destination pile (green) grows as sand arrives
-            let destinationRect = rect(
-                Self.destinationCenterX - Self.pileWidth / 2,
-                Self.groundY - destinationHeight,
-                Self.pileWidth,
-                destinationHeight
-            )
-            context.fill(
-                Path(roundedRect: destinationRect, cornerRadius: 8 * scale),
-                with: .color(SPColor.green.opacity(0.6))
-            )
-
-            // Carrier, drawn in its own translated space
-            let centerX = carrierX * scale
-            if carrying {
-                let loadRect = rect(carrierX - 6, headY - 14, 12, 6)
+            if scene == .toad {
+                func rockPile(_ centerX: CGFloat, _ fraction: Double, _ color: Color) {
+                    for row in 0..<4 {
+                        let count = 4 - row
+                        for column in 0..<count {
+                            let x = centerX + (CGFloat(column) - CGFloat(count - 1) / 2) * 23
+                            let y = Self.groundY - CGFloat(7 + row * 14) * CGFloat(fraction)
+                            let stone = Path(ellipseIn: rect(x - 13, y - 8 * CGFloat(fraction), 26, 16 * CGFloat(fraction)))
+                            context.fill(stone, with: .color(color.opacity(0.7)))
+                            context.stroke(stone, with: .color(SPColor.surface1), lineWidth: scale)
+                        }
+                    }
+                }
+                rockPile(Self.sourceCenterX, state.sourceFraction, SPColor.amber)
+                rockPile(Self.destinationCenterX, state.destinationFraction, SPColor.green)
+                let baseY = Self.groundY - bob
+                func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color) {
+                    context.fill(Path(ellipseIn: rect(carrierX + x - rx, baseY + y - ry, rx * 2, ry * 2)), with: .color(color))
+                }
+                oval(-10, -3, 7, 3, SPColor.green)
+                oval(10, -3, 7, 3, SPColor.green)
+                oval(0, -11, 13, 9, SPColor.green)
+                for x in [CGFloat(-6), CGFloat(6)] {
+                    oval(x, -20, 5, 5, SPColor.green)
+                    oval(x, -21, 2, 2, SPColor.fg)
+                }
+                if carrying { oval(0, -30, 7, 5, SPColor.amber) }
+            } else {
+                // Source pile (amber) shrinks as sand leaves
+                let sourceRect = rect(
+                    Self.sourceCenterX - Self.pileWidth / 2,
+                    Self.groundY - sourceHeight,
+                    Self.pileWidth,
+                    sourceHeight
+                )
                 context.fill(
-                    Path(roundedRect: loadRect, cornerRadius: 2 * scale),
-                    with: .color(SPColor.amber.opacity(0.8))
+                    Path(roundedRect: sourceRect, cornerRadius: 8 * scale),
+                    with: .color(SPColor.amber.opacity(0.6))
+                )
+
+                // Destination pile (green) grows as sand arrives
+                let destinationRect = rect(
+                    Self.destinationCenterX - Self.pileWidth / 2,
+                    Self.groundY - destinationHeight,
+                    Self.pileWidth,
+                    destinationHeight
+                )
+                context.fill(
+                    Path(roundedRect: destinationRect, cornerRadius: 8 * scale),
+                    with: .color(SPColor.green.opacity(0.6))
+                )
+
+                // Carrier, drawn in its own translated space
+                let centerX = carrierX * scale
+                if carrying {
+                    let loadRect = rect(carrierX - 6, headY - 14, 12, 6)
+                    context.fill(
+                        Path(roundedRect: loadRect, cornerRadius: 2 * scale),
+                        with: .color(SPColor.amber.opacity(0.8))
+                    )
+                }
+                let headRadius = 5 * scale
+                let headCenter = CGPoint(x: centerX, y: headY * scale)
+                context.fill(
+                    Path(ellipseIn: CGRect(
+                        x: headCenter.x - headRadius,
+                        y: headCenter.y - headRadius,
+                        width: headRadius * 2,
+                        height: headRadius * 2
+                    )),
+                    with: .color(SPColor.fg2)
+                )
+                let bodyRect = rect(carrierX - 5, headY + 6, 10, 16)
+                context.fill(
+                    Path(roundedRect: bodyRect, cornerRadius: 4 * scale),
+                    with: .color(SPColor.fg3)
                 )
             }
-            let headRadius = 5 * scale
-            let headCenter = CGPoint(x: centerX, y: headY * scale)
-            context.fill(
-                Path(ellipseIn: CGRect(
-                    x: headCenter.x - headRadius,
-                    y: headCenter.y - headRadius,
-                    width: headRadius * 2,
-                    height: headRadius * 2
-                )),
-                with: .color(SPColor.fg2)
-            )
-            let bodyRect = rect(carrierX - 5, headY + 6, 10, 16)
-            context.fill(
-                Path(roundedRect: bodyRect, cornerRadius: 4 * scale),
-                with: .color(SPColor.fg3)
-            )
         }
         .frame(maxWidth: Self.viewWidth)
         .aspectRatio(Self.viewWidth / Self.viewHeight, contentMode: .fit)
