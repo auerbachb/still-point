@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures/auth.fixture";
-import { tap } from "../utils/mobile-helpers";
+import { tap, tapWithControlReveal } from "../utils/mobile-helpers";
 
 test("timer mode persists from Settings and switching keeps elapsed time @critical", async ({ page, ensureLoggedIn }) => {
   await page.clock.install();
@@ -51,3 +51,26 @@ for (const reduced of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+test("future mode fallback and temporary minimal view leave saved choices intact @critical", async ({ page, ensureLoggedIn }) => {
+  await ensureLoggedIn();
+  const legacy = JSON.stringify({ showTimer: false, sandAnimation: true, sandScene: "toad", showBlockGrid: false });
+  const future = JSON.stringify({ version: 2, mode: "future-shape" });
+  await page.evaluate(({ legacy, future }) => {
+    localStorage.setItem("stillpoint_display_prefs", legacy);
+    localStorage.setItem("stillpoint_timer_display_mode", future);
+  }, { legacy, future });
+  await tap(page.getByRole("button", { name: "Begin", exact: true }));
+  await expect(page.locator("[data-session-timer-digits]")).toHaveAttribute("aria-hidden", "false");
+  const assertSaved = async () => {
+    expect(await page.evaluate(() => localStorage.getItem("stillpoint_display_prefs"))).toBe(legacy);
+    expect(await page.evaluate(() => localStorage.getItem("stillpoint_timer_display_mode"))).toBe(future);
+  };
+  await assertSaved();
+  await tapWithControlReveal(page, page.getByRole("button", { name: "Show only the timer", exact: true }));
+  await assertSaved();
+  await page.getByRole("button", { name: "show session controls", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Timer display", exact: true })).toBeVisible();
+  await assertSaved();
+});
