@@ -7,6 +7,46 @@ import XCTest
 /// its helpers, but no CI lane lists them: `scripts/e2e/run-ios-tests.sh` runs explicit
 /// test names, so these run only when asked for by name (see the PR for the command).
 extension StillPointAppUITests {
+    // MARK: - Issue #787
+
+    @MainActor
+    func testIssue787_completionAutosavesAndSurvivesRelaunch() throws {
+        let app = finishSitToCompletion(forceCreateSessionFailure: false)
+        XCTAssertTrue(app.buttons["completion.addPhotoButton"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.sliders.count, 0, "Legacy sliders were retired under #766")
+
+        let calm = app.buttons["completion.moodMatrix.calm.after.3"]
+        XCTAssertTrue(calm.waitForExistence(timeout: 10))
+        scrollElementAboveTabBar(calm, in: app)
+        XCTAssertTrue(tapByStableCenter(calm, in: app))
+        XCTAssertTrue(app.staticTexts["completion.moodMatrixSavedIndicator"].waitForExistence(timeout: 10))
+
+        let note = app.textViews["completion.endNoteEditor"]
+        scrollElementIntoVisibleFrame(note, in: app, maxSwipes: 8)
+        note.tapAndType("A quiet moment after the sit", in: app)
+        XCTAssertTrue(app.staticTexts["completion.savedIndicator"].waitForExistence(timeout: 10))
+        let returnButton = app.buttons["completion.returnButton"]
+        XCTAssertEqual(returnButton.label, "save and return to home")
+        scrollElementIntoVisibleFrame(returnButton, in: app, maxSwipes: 8)
+        scrollElementAboveKeyboard(returnButton, in: app)
+        XCTAssertTrue(tapByStableCenter(returnButton, in: app, timeout: 12))
+        waitForRoot("home", in: app, failureMessage: "Return did not reach Home")
+        attachScreenshot("787-autosaved-and-returned", of: app)
+        terminateAppReliably(app)
+
+        let relaunched = makeApp(seedAuthenticated: true, resetStore: false, forceProgressTab: true)
+        relaunched.launch()
+        XCTAssertTrue(relaunched.staticTexts["history.title"].waitForExistence(timeout: launchTimeout))
+        openHistoryJourneyView(in: relaunched)
+        let row = relaunched.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "history.session.")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertTrue((row.value as? String ?? "").contains("calm:nil/3"), "Saved mood missing after relaunch: \(String(describing: row.value))")
+        scrollElementAboveTabBar(row, in: relaunched)
+        XCTAssertTrue(tapByStableCenter(row, in: relaunched))
+        XCTAssertTrue(relaunched.staticTexts["A quiet moment after the sit"].waitForExistence(timeout: 10))
+        attachScreenshot("787-note-and-mood-reloaded", of: relaunched)
+    }
+
     // MARK: - Shared steps
 
     private func attachScreenshot(_ name: String, of app: XCUIApplication) {

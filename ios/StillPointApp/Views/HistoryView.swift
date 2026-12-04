@@ -765,7 +765,7 @@ struct HistoryView: View {
             // value so a test can check the cap. Users' VoiceOver reads nothing extra.
             .accessibilityValue(
                 ProcessInfo.processInfo.environment["SP_UI_TEST_MODE"] == "1"
-                    ? "bar \(Int((sessionBarFraction(session) * 100).rounded()))"
+                    ? uiTestSessionValue(session)
                     : ""
             )
 
@@ -808,6 +808,16 @@ struct HistoryView: View {
                 .padding(.vertical, 4)
             }
         }
+    }
+
+    /// UI-test-only value comes from the reloaded session DTO, so completion
+    /// tests can distinguish a successful autosave from an optimistic UI state.
+    private func uiTestSessionValue(_ session: SessionDTO) -> String {
+        let bar = "bar \(Int((sessionBarFraction(session) * 100).rounded()))"
+        let mood = (session.moodMatrix ?? [:]).sorted { $0.key < $1.key }.map { key, entry in
+            return "\(key):\(entry.before.map(String.init) ?? "nil")/\(entry.after.map(String.init) ?? "nil")"
+        }
+        return ([bar] + mood).joined(separator: "; ")
     }
 
     // MARK: - Session Label Helpers
