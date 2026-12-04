@@ -812,15 +812,34 @@ final class StillPointAppUITests: XCTestCase {
             XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "\(cell.identifier) cut off on the right")
         }
 
+        let before = app.buttons["completion.moodMatrix.calm.before.1"]
+        let after = app.buttons["completion.moodMatrix.calm.after.1"]
+        // #964 enlarged cells to 44pt: all current iPhones now stack. The
+        // former 440pt side-by-side expectation in #965 is no longer valid.
+        if window.width < 548 {
+            XCTAssertGreaterThan(after.frame.minY, before.frame.maxY, "BEFORE must stack above AFTER")
+        } else {
+            XCTAssertEqual(after.frame.midY, before.frame.midY, accuracy: 1)
+        }
         let cell = app.buttons["completion.moodMatrix.calm.after.3"]
         for _ in 0..<4 where !cell.isHittable {
             app.scrollViews.firstMatch.swipeUp()
         }
         XCTAssertTrue(cell.isHittable, "Calm after 3 could not be scrolled on screen")
         cell.tap()
+        XCTAssertEqual(cell.value as? String, "selected")
         XCTAssertTrue(app.staticTexts["completion.moodMatrixSavedIndicator"].waitForExistence(timeout: 10))
         cell.tap()
-        XCTAssertTrue(cell.isHittable)
+        XCTAssertEqual(cell.value as? String, "not selected")
+        XCTAssertTrue(app.staticTexts["completion.moodMatrixSavedIndicator"].waitForExistence(timeout: 10))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "965-mood-grid-\(Int(window.width))pt"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let returnButton = app.buttons["completion.returnButton"]
+        scrollElementIntoVisibleFrame(returnButton, in: app, maxSwipes: 8)
+        XCTAssertTrue(tapByStableCenter(returnButton, in: app, timeout: 12))
+        waitForRoot("home", in: app, failureMessage: "Recap return was not reachable")
     }
 
     /// #887 / #851: a Settings save that waits behind a `me()` read which adopts a

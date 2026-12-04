@@ -217,6 +217,7 @@ struct MoodShiftSection: View {
                 }
                 .disabled(cellsDisabled)
                 .accessibilityIdentifier(accessibilityId(moodKey: moodKey, column: column, level: level))
+                .accessibilityValue(selected == level ? "selected" : "not selected")
             }
         }
     }
