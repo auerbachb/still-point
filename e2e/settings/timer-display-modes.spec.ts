@@ -1,0 +1,23 @@
+import { test, expect } from "../fixtures/auth.fixture";
+import { tap } from "../utils/mobile-helpers";
+
+test("timer mode persists from Settings and switching keeps elapsed time @critical", async ({ page, ensureLoggedIn }) => {
+  await page.clock.install();
+  await ensureLoggedIn();
+  await tap(page.getByRole("button", { name: "settings", exact: true }));
+  const setting = page.getByRole("combobox", { name: "Timer display", exact: true });
+  await setting.selectOption("blocks");
+  await page.reload();
+  await expect(setting).toHaveValue("blocks");
+  await page.goto("/app/progress");
+  await tap(page.getByRole("button", { name: "Begin", exact: true }));
+  await expect(page.locator('[data-session-component="block-grid"]')).toBeVisible();
+  await expect(page.locator("[data-session-timer-digits]")).toHaveAttribute("aria-hidden", "true");
+  await page.clock.runFor(5000);
+  const before = await page.locator("[data-session-timer-digits]").textContent();
+  await page.getByRole("combobox", { name: "Timer display", exact: true }).selectOption("number");
+  await expect(page.locator("[data-session-timer-digits]")).toHaveText(before!);
+  await expect(page.locator("[data-session-timer-digits]")).toHaveAttribute("aria-hidden", "false");
+  await expect(page.locator('[data-session-component="block-grid"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

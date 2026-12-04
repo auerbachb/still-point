@@ -63,6 +63,10 @@ struct SettingsSessionScreenSection: View {
                     .stroke(SPColor.border1)
             )
         }
+        .onAppear { displayMode = TimerDisplayModePrefs.load() }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            displayMode = TimerDisplayModePrefs.load()
+        }
     }
 
     private func toggle(
@@ -89,7 +93,10 @@ struct SettingsSessionScreenSection: View {
     /// second Settings scene cannot be overwritten by a stale copy.
     private func binding(_ field: SessionScreenField) -> Binding<Bool> {
         Binding(
-            get: { field.value(in: store.prefs) },
+            get: {
+                if field == .blockGrid && displayMode != .carrier { return displayMode != .number }
+                return field.value(in: store.prefs)
+            },
             set: { value in
                 store.setValue(value, for: field)
                 if field == .blockGrid && displayMode != .carrier {

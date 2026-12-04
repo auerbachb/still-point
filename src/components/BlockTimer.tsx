@@ -301,7 +301,7 @@ export function BlockTimer({
         )}
       </div>
 
-      {!minimal && (
+      {sandAvailable && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
           Timer display
           <select aria-label="Timer display" value={displayMode} onChange={event => chooseMode(event.target.value as TimerDisplayMode)}
@@ -309,6 +309,9 @@ export function BlockTimer({
             {TIMER_DISPLAY_MODES.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </label>
+      )}
+      {!minimal && mode !== displayMode && (
+        <p style={{ color: "var(--fg-3)", fontSize: 13 }}>Buddy sits use Number + blocks; your solo display choice is saved.</p>
       )}
       {sandVisible && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>

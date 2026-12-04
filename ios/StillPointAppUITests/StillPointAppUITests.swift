@@ -612,6 +612,37 @@ final class StillPointAppUITests: XCTestCase {
         XCTAssertTrue(timerLabel.label.localizedCaseInsensitiveContains("time remaining"))
     }
 
+    @MainActor
+    func testTimerModeSettingsPersistAndSessionSwitchKeepsTime() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600, timerMultiplier: 0.01)
+        app.launch()
+        waitForRoot("home", in: app, failureMessage: "Home did not appear")
+        openSettings(in: app)
+        let setting = app.buttons["settings.timerDisplayMode"]
+        scrollElementAboveTabBar(setting, in: app)
+        tapByStableCenter(setting, in: app)
+        let blocks = app.buttons["Blocks"]
+        XCTAssertTrue(blocks.waitForExistence(timeout: 5))
+        tapByStableCenter(blocks, in: app)
+        openTab(identifier: "tab.home", in: app)
+        tap(app.buttons["home.beginButton"], thenWaitForRoot: "session", in: app)
+        let timer = app.staticTexts["session.timerLabel"]
+        XCTAssertTrue(timer.waitForExistence(timeout: 8))
+        XCTAssertEqual(timer.value as? String, "blocks")
+        let pause = app.buttons["session.pauseResumeButton"]
+        scrollElementAboveTabBar(pause, in: app)
+        tapByStableCenter(pause, in: app)
+        let before = timer.label
+        let picker = app.buttons["session.timerDisplayMode"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        tapByStableCenter(picker, in: app)
+        let number = app.buttons["Number"]
+        XCTAssertTrue(number.waitForExistence(timeout: 5))
+        tapByStableCenter(number, in: app)
+        XCTAssertEqual(timer.value as? String, "digits")
+        XCTAssertEqual(timer.label, before)
+    }
+
     /// #1190: the opt-in sand timer keeps the accessible "Time remaining" label, and minimal
     /// view always shows digits without changing the saved sand preference.
     @MainActor

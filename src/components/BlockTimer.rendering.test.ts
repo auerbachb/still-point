@@ -120,6 +120,28 @@ describe("BlockTimer rendering", () => {
     expect(container.querySelector('select[aria-label="Timer scene"]')).toBeNull();
   });
 
+  it("switches static modes without resetting elapsed time", async () => {
+    const { container } = await mount({ totalSeconds: 130 });
+    await advance(30_000);
+    const picker = container.querySelector('select[aria-label="Timer display"]') as HTMLSelectElement;
+    await act(async () => {
+      picker.value = "blocks";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(digits(container).textContent).toBe("1:40");
+    expect(digits(container).getAttribute("aria-hidden")).toBe("true");
+    expect(blockLabels(container).length).toBeGreaterThan(0);
+    await act(async () => {
+      picker.value = "number";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(digits(container).textContent).toBe("1:40");
+    expect(digits(container).getAttribute("aria-hidden")).toBe("false");
+    expect(blockLabels(container)).toEqual([]);
+    await advance(1000);
+    expect(digits(container).textContent).toBe("1:39");
+  });
+
   it("renders only the digits in minimal view, even with the digits hidden", async () => {
     localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ showTimer: false }));
     const { container } = await mount({ totalSeconds: 130, isActive: false, minimal: true });

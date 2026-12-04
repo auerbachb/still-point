@@ -210,7 +210,8 @@ export function SettingsView({
   const handleSessionScreenToggle = (key: (typeof SESSION_SCREEN_TOGGLES)[number]["key"]) => {
     // Fresh read-modify-write so the session's own display toggles are not clobbered.
     const current = loadDisplayPrefs();
-    const next = { ...current, [key]: !current[key] };
+    const shown = key === "showBlockGrid" && timerDisplayMode !== "carrier" ? timerDisplayMode !== "number" : current[key];
+    const next = { ...current, [key]: !shown };
     saveDisplayPrefs(next);
     if (key === "showBlockGrid" && timerDisplayMode !== "carrier") {
       const mode = next.showBlockGrid ? (timerDisplayMode === "blocks" ? "blocks" : "number-blocks") : "number";
@@ -639,7 +640,7 @@ export function SettingsView({
             <span style={{ color: "var(--fg-3)", fontSize: 13 }}>Saved in this browser for your next sit. Minimal view always shows a number.</span>
           </label>
           {SESSION_SCREEN_TOGGLES.map(({ key, label, description }) => {
-            const shown = sessionScreenPrefs[key];
+            const shown = key === "showBlockGrid" && timerDisplayMode !== "carrier" ? timerDisplayMode !== "number" : sessionScreenPrefs[key];
             return (
               <div key={key} style={{
                 padding: "16px 20px",

@@ -32,10 +32,9 @@ export function saveTimerDisplayMode(mode: TimerDisplayMode): void {
   if (typeof window === "undefined") return;
   try { localStorage.setItem(TIMER_DISPLAY_MODE_KEY, JSON.stringify({ version: 1, mode })); } catch { /* In-memory choice still works. */ }
   const prefs = loadDisplayPrefs();
-  saveDisplayPrefs({ ...prefs, showTimer: mode !== "blocks", sandAnimation: mode === "carrier",
-    showBlockGrid: mode === "carrier" ? prefs.showBlockGrid : mode !== "number" });
+  saveDisplayPrefs({ ...prefs, showTimer: mode !== "blocks", sandAnimation: mode === "carrier" });
 }
 export function resolvedTimerDisplayMode(mode: TimerDisplayMode, minimal: boolean, buddy: boolean): TimerDisplayMode {
   if (minimal) return "number";
-  return buddy && mode === "carrier" ? DEFAULT_TIMER_DISPLAY_MODE : mode;
+  return buddy ? DEFAULT_TIMER_DISPLAY_MODE : mode;
 }

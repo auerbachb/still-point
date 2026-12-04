@@ -1,0 +1,1 @@
+{"ids":["number","blocks","number-blocks","carrier"],"fallbacks":[{"mode":"carrier","minimal":false,"buddy":true,"expected":"number-blocks"},{"mode":"blocks","minimal":true,"buddy":false,"expected":"number"},{"mode":"number","minimal":false,"buddy":true,"expected":"number-blocks"},{"mode":"carrier","minimal":false,"buddy":false,"expected":"carrier"}]}

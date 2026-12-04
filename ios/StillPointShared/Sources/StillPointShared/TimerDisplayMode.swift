@@ -23,7 +23,7 @@ public enum TimerDisplayMode: String, CaseIterable, Sendable {
     }
     public func resolved(minimal: Bool, buddy: Bool = false) -> TimerDisplayMode {
         if minimal { return .number }
-        return buddy && self == .carrier ? .numberBlocks : self
+        return buddy ? .numberBlocks : self
     }
 }
 
@@ -42,7 +42,6 @@ public enum TimerDisplayModePrefs {
     public static func save(_ mode: TimerDisplayMode, defaults: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(Record(version: 1, mode: mode.rawValue)) { defaults.set(data, forKey: key) }
         defaults.set(mode == .carrier, forKey: TimerDisplayPrefs.sandAnimationKey)
-        if mode != .carrier { SessionScreenPrefsStore.write(mode != .number, for: .blockGrid, defaults: defaults) }
     }
     public static func reset(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: key) }
     private struct Record: Codable { let version: Int; let mode: String }
