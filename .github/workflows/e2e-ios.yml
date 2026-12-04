@@ -22,7 +22,7 @@ jobs:
       - name: Validate source feature branch
         run: |
           case "$FEATURE_REF" in
-            issue-1219-native-intentions|issue-112-native-insights|issue-1190-toad|issue-1276-timer-modes) ;;
+            issue-1219-native-intentions|issue-112-native-insights|issue-1190-toad|issue-1276-timer-modes|issue-785-invite-verification) ;;
             *) echo 'Unsupported feature branch'; exit 1 ;;
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -38,7 +38,7 @@ jobs:
         with:
           script: |
             const featureRef = process.env.FEATURE_REF;
-            if (!['issue-1219-native-intentions','issue-112-native-insights','issue-1190-toad','issue-1276-timer-modes'].includes(featureRef)) throw new Error('Unsupported feature branch');
+            if (!['issue-1219-native-intentions','issue-112-native-insights','issue-1190-toad','issue-1276-timer-modes','issue-785-invite-verification'].includes(featureRef)) throw new Error('Unsupported feature branch');
             const fs = require('fs');
             const cp = require('child_process');
             const git = (...args) => cp.execFileSync('git', args, {encoding:'utf8'}).trim();
@@ -75,6 +75,9 @@ jobs:
           fi
           if [[ "$FEATURE_REF" == 'issue-1276-timer-modes' ]]; then
             tests=(testTimerModeSettingsPersistAndSessionSwitchKeepsTime testSandTimerToggleKeepsTimerLabelAndMinimalViewDigits)
+          fi
+          if [[ "$FEATURE_REF" == 'issue-785-invite-verification' ]]; then
+            tests=(testIssue785_transientInviteRetriesOnForeground testIssue785_terminalInvitesAreNotRetried testIssue785_logoutDuringJoinDoesNotHandInviteToNewAccount testSignupHappyPath)
           fi
           flags=()
           for test_name in "${tests[@]}"; do
