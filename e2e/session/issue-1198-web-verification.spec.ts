@@ -156,6 +156,72 @@ function soundToggles(page: Page) {
 }
 
 test.describe("#786 solo enable-local-audio alert", () => {
+  test("haptic-only solo cues never request an audio-unlock alert", async ({ page, ensureLoggedIn }) => {
+    await page.addInitScript(SUSPENDED_AUDIO_CONTEXT);
+    await page.addInitScript(() => {
+      (window as unknown as { __audioUnlockable: boolean }).__audioUnlockable = false;
+      localStorage.setItem("stillpoint_sound_prefs", JSON.stringify({
+        tick: false, haptics: true, voiceCountdown: false,
+        chime: false, completion: false, hapticInterval: "minute",
+      }));
+    });
+    await ensureLoggedIn();
+    await tap(beginButton(page));
+    const haptic = page.getByRole("radio", { name: "haptic", exact: true });
+    await expect(haptic).toHaveAttribute("aria-checked", "true");
+    const alert = page.getByRole("alert").filter({ hasText: "Browser audio is paused" });
+    await expect(alert).toHaveCount(0);
+    // Positive control: the same blocked context warns when an audible cue is selected.
+    await tapWithControlReveal(page, page.getByRole("radio", { name: "tick", exact: true }));
+    await expect(alert).toBeVisible();
+    await tapWithControlReveal(page, haptic);
+    await expect(haptic).toHaveAttribute("aria-checked", "true");
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("buddy uses the same blocked-audio alert and clears after enable succeeds", async ({ page, ensureLoggedIn, mockApiState }) => {
+    await page.addInitScript(SUSPENDED_AUDIO_CONTEXT);
+    await page.addInitScript(() => {
+      (window as unknown as { __audioUnlockable: boolean }).__audioUnlockable = false;
+      localStorage.setItem("stillpoint_sound_prefs", JSON.stringify({
+        tick: false, haptics: true, voiceCountdown: false,
+        chime: false, completion: false, hapticInterval: "minute",
+      }));
+    });
+    await ensureLoggedIn();
+    await page.route("**/api/buddy/sessions/join", route => route.fulfill({ json: { sessionId: "audio-check" } }));
+    await page.route("**/api/buddy/sessions/audio-check", route => {
+      const now = Date.now();
+      return route.fulfill({ json: { snapshot: {
+        id: "audio-check", state: "active", revision: 1, durationSeconds: 600,
+        scheduledStartAt: null, startedAt: new Date(now - 1000).toISOString(),
+        serverNow: new Date(now).toISOString(), endsAt: new Date(now + 599000).toISOString(),
+        elapsedSeconds: 1, remainingSeconds: 599, dailyRoomUrl: null,
+        hostUserId: mockApiState.user.id, isHost: true,
+        participants: [{ userId: mockApiState.user.id, username: "audio-check", isHost: true,
+          ready: true, joinedAt: new Date(now).toISOString(), leftAt: null, connected: true, participantCompletedAt: null }],
+      } } });
+    });
+    await page.goto("/app/buddy");
+    await page.getByRole("textbox", { name: "Join with link or token" }).fill("synthetic-audio-check");
+    await tap(page.getByRole("button", { name: "Join session", exact: true }));
+    await expect(page.getByRole("heading", { name: "Shared session" })).toBeVisible();
+    await tap(page.getByTestId("buddySession.cueMode.tick"));
+    const alert = page.getByRole("alert").filter({ hasText: "Browser audio is paused" });
+    await expect(alert).toBeVisible();
+    await expect(alert.getByRole("button", { name: "Enable local audio" })).toBeVisible();
+    await alert.getByRole("button", { name: "Enable local audio" }).click();
+    await expect(alert).toBeVisible();
+    await page.evaluate(() => {
+      (window as unknown as { __audioUnlockable: boolean }).__audioUnlockable = true;
+    });
+    await expect(async () => {
+      if (await alert.isVisible()) await alert.getByRole("button", { name: "Enable local audio" }).click({ timeout: 2000 });
+      await expect(alert).toBeHidden({ timeout: 2000 });
+    }).toPass({ timeout: 15000 });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __fakeAudioContext?: { state: string } }).__fakeAudioContext?.state)).toBe("running");
+  });
+
   test("appears while the AudioContext is suspended, hides in minimal view, clears after unlock", async ({ page, ensureLoggedIn }) => {
     await page.addInitScript(SUSPENDED_AUDIO_CONTEXT);
     await page.addInitScript(() => {
