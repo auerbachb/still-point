@@ -814,6 +814,7 @@ final class StillPointAppUITests: XCTestCase {
 
         let before = app.buttons["completion.moodMatrix.calm.before.1"]
         let after = app.buttons["completion.moodMatrix.calm.after.1"]
+        print("Issue965 viewport width=\(Int(window.width))pt; cells=\(all.count)")
         // #964 enlarged cells to 44pt: all current iPhones now stack. The
         // former 440pt side-by-side expectation in #965 is no longer valid.
         if window.width < 548 {
