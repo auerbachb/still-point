@@ -76,6 +76,7 @@ In UI-test mode the buddy API is a fake (`UITestAPIStore+Buddy.swift`): join, sn
 
 | Key | Effect |
 |-----|--------|
+| `SP_UI_TEST_BUDDY_HOLD_UNTIL_LOGOUT=1` | Holds the first fake join until the fake logout call releases it, even if the caller cancels. Models a late transport response for #785 without a sleep or real invite. |
 | `SP_UI_TEST_BUDDY_INVITE_URL=<url>` | The app receives this link once at launch through `handleIncomingURL`, as a tapped link would. Signed out, the real path holds it until sign-in. |
 | `SP_UI_TEST_BUDDY_JOIN_OUTCOME=<outcome>` | `success` (default), `noNetwork` (every join is transient), `noNetworkOnce` (first join transient, then success), `invalid` (404), `expired` (409), `used` (409), `notFriends` (403). Case-insensitive; unknown is `success`. |
 
@@ -120,3 +121,7 @@ Used when the auth screen is shown:
 API. `IntentionsUITests.swift` creates/selects a goal through the real native UI,
 then verifies that a failed note remains editable and beginning without saving is
 an explicit action. The fake is account-keyed and never contacts Telegram.
+
+The fake signup creates a new identity and fresh account data. Buddy guest seats
+are scoped to the user who sent the join, so a replacement account cannot read a
+previous account's seat. These behaviors apply only in UI-test mode.

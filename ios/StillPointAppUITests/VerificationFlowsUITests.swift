@@ -566,6 +566,112 @@ extension StillPointAppUITests {
         attachScreenshot("754-home-recovery-badge-after", of: app)
     }
 
+    // MARK: - Issue #785
+
+    @MainActor
+    func testIssue785_transientInviteRetriesOnForeground() throws {
+        let app = launchWithEnvironment([
+            "SP_UI_TEST_BUDDY_INVITE_URL": "stillpoint://buddy/ui-test-token",
+            "SP_UI_TEST_BUDDY_JOIN_OUTCOME": "noNetworkOnce",
+        ])
+        waitForRoot("home", in: app, failureMessage: "Home did not appear")
+        let error = app.staticTexts["home.buddyInviteError"]
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        XCTAssertEqual(error.label, "Could not reach the server. We will retry your invite.")
+        waitForInviteJoinCount(1, in: app)
+        foregroundInviteApp(app)
+        waitForRoot("buddySession", in: app, timeout: 30, failureMessage: "The retained invite did not retry")
+        waitForInviteJoinCount(2, in: app)
+        attachScreenshot("785-invite-retried", of: app)
+    }
+
+    @MainActor
+    func testIssue785_terminalInvitesAreNotRetried() throws {
+        let outcomes = [
+            ("invalid", "Session not found"),
+            ("expired", "This session is no longer available"),
+            ("used", "Session already started; new guests cannot join"),
+            ("notFriends", "You must be friends with the host to join"),
+        ]
+        for (outcome, message) in outcomes {
+            let app = launchWithEnvironment([
+                "SP_UI_TEST_BUDDY_INVITE_URL": "stillpoint://buddy/ui-test-token",
+                "SP_UI_TEST_BUDDY_JOIN_OUTCOME": outcome,
+            ])
+            waitForRoot("home", in: app, failureMessage: "Home did not appear for \(outcome)")
+            let error = app.staticTexts["home.buddyInviteError"]
+            XCTAssertTrue(error.waitForExistence(timeout: 20))
+            XCTAssertEqual(error.label, message)
+            waitForInviteJoinCount(1, in: app)
+            foregroundInviteApp(app)
+            waitForRoot("home", in: app, failureMessage: "Rejected invite routed away from Home")
+            assertInviteJoinCountStays(1, in: app)
+            attachScreenshot("785-\(outcome)-invite-consumed", of: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testIssue785_logoutDuringJoinDoesNotHandInviteToNewAccount() throws {
+        let app = launchWithEnvironment([
+            "SP_UI_TEST_BUDDY_INVITE_URL": "stillpoint://buddy/ui-test-token",
+            "SP_UI_TEST_BUDDY_HOLD_UNTIL_LOGOUT": "1",
+        ])
+        waitForRoot("home", in: app, failureMessage: "Home did not appear")
+        waitForInviteJoinCount(1, in: app)
+        openSettings(in: app)
+        let logout = app.buttons["settings.logoutButton"]
+        scrollElementAboveTabBar(logout, in: app)
+        tapByStableCenter(logout, in: app)
+        waitForRoot("auth", in: app, failureMessage: "Logout did not clear the account")
+
+        // Use a genuinely different fake identity, not a re-login to the fixture ID.
+        let password = app.secureTextFields["auth.passwordField"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.tapAndType("replacement-pass8!", in: app)
+        app.textFields["auth.emailField"].tapAndType("replacement@stillpoint.test", in: app)
+        tapByStableCenter(app.buttons["auth.signUpToggleButton"], in: app)
+        let username = app.textFields["auth.usernameField"]
+        XCTAssertTrue(username.waitForExistence(timeout: 5))
+        username.tapAndType("replacement_account", in: app)
+        username.typeText("\n")
+        dismissKeyboardIfPresent(in: app)
+        let submit = app.buttons["auth.submitButton"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: submit)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 5), .completed)
+        tapByStableCenter(submit, in: app)
+        waitForRoot("home", in: app, timeout: 30, failureMessage: "New account did not stay on Home")
+        openSettings(in: app)
+        XCTAssertEqual(app.staticTexts["settings.usernameDisplay"].label, "replacement_account")
+        openTab(identifier: "tab.home", in: app)
+        foregroundInviteApp(app)
+        waitForRoot("home", in: app, failureMessage: "Old invite reached the replacement account")
+        assertInviteJoinCountStays(1, in: app)
+        XCTAssertFalse(app.otherElements["root.currentView.buddySession"].exists)
+        attachScreenshot("785-new-account-has-no-old-invite", of: app)
+    }
+
+    @MainActor
+    private func foregroundInviteApp(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.wait(for: .runningBackgroundSuspended, timeout: 5))
+        app.activate()
+    }
+
+    private func waitForInviteJoinCount(_ count: Int, in app: XCUIApplication) {
+        let marker = app.otherElements["uiTest.buddyJoinCount"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 5))
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", String(count)), object: marker)
+        XCTAssertEqual(XCTWaiter().wait(for: [expected], timeout: 20), .completed)
+    }
+
+    private func assertInviteJoinCountStays(_ count: Int, in app: XCUIApplication) {
+        waitForInviteJoinCount(count, in: app)
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", String(count)), object: app.otherElements["uiTest.buddyJoinCount"])
+        changed.isInverted = true
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 3), .completed)
+    }
+
     // MARK: - Issue #1204
 
     private func launchWithEnvironment(_ env: [String: String]) -> XCUIApplication {

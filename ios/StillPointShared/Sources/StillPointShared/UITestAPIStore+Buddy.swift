@@ -22,6 +22,7 @@ struct UITestBuddyState: Sendable {
     static let durationSeconds = 600
 
     struct Guest: Sendable {
+        let userId: String
         var ready = false
         var joinedAt: String
         var leftAt: String?
@@ -43,11 +44,17 @@ extension UITestAPIStore {
         APIError(status: 501, message: "\(name) is not available in the UI-test fake")
     }
 
-    func joinBuddySession(token: String) throws -> String {
+    func joinBuddySession(token: String) async throws -> String {
         // Counted before the auth check, so a rejected join still shows in the count.
         buddy.joinAttempts += 1
         recordBuddyJoinAttempt()
         try ensureAuthenticated()
+        let requestOwner = store.user.id
+        if config.holdFirstBuddyJoinUntilLogout && buddy.joinAttempts == 1 {
+            // Deliberately model a transport that completes after cancellation.
+            // Logout releases it only after the app has cleared its identity.
+            await withCheckedContinuation { heldBuddyJoin = $0 }
+        }
         switch config.buddyJoinOutcome {
         case .success:
             break
@@ -69,7 +76,7 @@ extension UITestAPIStore {
         }
         buddy.isCancelled = false
         // Joining again restores a guest who left, as the real route does.
-        buddy.guest = UITestBuddyState.Guest(joinedAt: Self.buddyTimestamp(), leftAt: nil)
+        buddy.guest = UITestBuddyState.Guest(userId: requestOwner, joinedAt: Self.buddyTimestamp(), leftAt: nil)
         buddy.revision += 1
         return UITestBuddyState.sessionId
     }
@@ -147,10 +154,17 @@ extension UITestAPIStore {
         guard sessionId == UITestBuddyState.sessionId,
               !buddy.isCancelled,
               let guest = buddy.guest,
+              guest.userId == store.user.id,
               guest.leftAt == nil else {
             throw Self.sessionNotFound
         }
         return guest
+    }
+
+    func releaseHeldBuddyJoin() {
+        let pending = heldBuddyJoin
+        heldBuddyJoin = nil
+        pending?.resume()
     }
 
     private func recordBuddyJoinAttempt() {

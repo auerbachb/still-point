@@ -102,6 +102,8 @@ struct UITestConfig: Sendable {
     let yesterdayDoneSeed: Bool
     /// #1204: how the fake buddy API answers a join (`SP_UI_TEST_BUDDY_JOIN_OUTCOME`).
     let buddyJoinOutcome: UITestBuddyJoinOutcome
+    /// #785: keep the first fake join in flight until logout, ignoring task cancellation.
+    let holdFirstBuddyJoinUntilLogout: Bool
     /// #1204: an invite link the app receives once at launch, through the same
     /// path as a tapped link (`SP_UI_TEST_BUDDY_INVITE_URL`).
     let buddyInviteURL: String?
@@ -133,6 +135,7 @@ struct UITestConfig: Sendable {
         focusHistorySeed: false,
         yesterdayDoneSeed: false,
         buddyJoinOutcome: .success,
+        holdFirstBuddyJoinUntilLogout: false,
         buddyInviteURL: nil,
         fixedNow: nil,
         timeZone: nil
@@ -158,6 +161,7 @@ struct UITestConfig: Sendable {
             focusHistorySeed: truthy(env["SP_UI_TEST_FOCUS_HISTORY"]),
             yesterdayDoneSeed: truthy(env["SP_UI_TEST_YESTERDAY_DONE"]),
             buddyJoinOutcome: UITestBuddyJoinOutcome.parse(env["SP_UI_TEST_BUDDY_JOIN_OUTCOME"]),
+            holdFirstBuddyJoinUntilLogout: truthy(env["SP_UI_TEST_BUDDY_HOLD_UNTIL_LOGOUT"]),
             buddyInviteURL: env["SP_UI_TEST_BUDDY_INVITE_URL"].flatMap { $0.isEmpty ? nil : $0 },
             fixedNow: env["SP_UI_TEST_NOW"].flatMap { BusinessClock.parseInstant($0, timeZone: timeZone) },
             timeZone: timeZone
