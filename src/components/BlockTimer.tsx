@@ -65,6 +65,7 @@ export function BlockTimer({
 }: BlockTimerProps) {
   const isMobile = useIsMobile();
   const [showTimer, setShowTimer] = useState(() => loadDisplayPrefs().showTimer);
+  const [sandScene, setSandScene] = useState(() => loadDisplayPrefs().sandScene);
   const [sandMode, setSandMode] = useState(() => loadDisplayPrefs().sandAnimation);
   // #75: optional components follow the saved toggles; minimal view hides them all.
   const [sessionPrefs] = useState(loadDisplayPrefs);
@@ -94,8 +95,8 @@ export function BlockTimer({
 
   useEffect(() => {
     // Read-modify-write so the #75 component toggles saved from Settings survive.
-    saveDisplayPrefs({ ...loadDisplayPrefs(), showTimer, sandAnimation: sandMode });
-  }, [showTimer, sandMode]);
+    saveDisplayPrefs({ ...loadDisplayPrefs(), showTimer, sandAnimation: sandMode, sandScene });
+  }, [showTimer, sandMode, sandScene]);
 
   const useMinuteBlocks = usesMinuteBlocks(totalSeconds);
   const blocks = buildBlocks(totalSeconds);
@@ -186,7 +187,7 @@ export function BlockTimer({
         {sandVisible ? (
           // #662: the inset keeps the carrier and piles clear of the side "sand" toggle.
           <div data-session-timer-sand style={{ width: "100%", position: "relative", paddingInline: "72px" }}>
-            <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} />
+            <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} scene={sandScene} />
             <span
               style={{
                 position: "absolute",
@@ -295,6 +296,18 @@ export function BlockTimer({
         </button>
         )}
       </div>
+
+      {sandVisible && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
+          Timer scene
+          <select aria-label="Timer scene" value={sandScene}
+            onChange={event => setSandScene(event.target.value === "toad" ? "toad" : "sand")}
+            style={{ minHeight: 44, padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border-2)", background: "var(--surface-1)", color: "var(--fg)" }}>
+            <option value="sand">Sand carrier</option>
+            <option value="toad">Toad and rocks</option>
+          </select>
+        </label>
+      )}
 
       {(visible.mindStateBar || visible.progressBar) && (
       <div style={{ width: boxesAreaWidth, margin: "0 auto", display: "flex", flexDirection: "column", gap: "14px" }}>

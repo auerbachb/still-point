@@ -34,6 +34,23 @@ import Testing
         #expect(!TimerDisplayPrefs.isSandAnimationEnabled)
     }
 
+    @Test func testSceneDefaultsAndInvalidValuesUseSand() {
+        #expect(TimerDisplayPrefs.scene == .sand)
+        UserDefaults.standard.set("unsupported", forKey: TimerDisplayPrefs.sceneKey)
+        #expect(TimerDisplayPrefs.scene == .sand)
+    }
+
+    @Test func testScenePersistsIndependentlyAndResets() {
+        TimerDisplayPrefs.setScene(.toad)
+        #expect(TimerDisplayPrefs.scene == .toad)
+        #expect(!TimerDisplayPrefs.isSandAnimationEnabled)
+        TimerDisplayPrefs.setSandAnimationEnabled(true)
+        TimerDisplayPrefs.setSandAnimationEnabled(false)
+        #expect(TimerDisplayPrefs.scene == .toad)
+        TimerDisplayPrefs.resetPersistedPrefs()
+        #expect(TimerDisplayPrefs.scene == .sand)
+    }
+
     /// The key name mirrors the web `sandAnimation` field; both clients must keep it aligned.
     @Test func testStorageKeyIsStable() {
         #expect(TimerDisplayPrefs.sandAnimationKey == "sp_sandAnimation")
