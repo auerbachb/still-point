@@ -8,6 +8,9 @@ on:
       feature_ref:
         type: string
         default: issue-1219-native-intentions
+      mood_width:
+        type: string
+        default: '375'
 permissions:
   contents: write
   actions: read
@@ -18,11 +21,12 @@ jobs:
     timeout-minutes: 35
     env:
       FEATURE_REF: ${{ github.event.inputs.feature_ref || 'issue-1219-native-intentions' }}
+      MOOD_WIDTH: ${{ github.event.inputs.mood_width || '375' }}
     steps:
       - name: Validate source feature branch
         run: |
           case "$FEATURE_REF" in
-            issue-1219-native-intentions|issue-112-native-insights|issue-1190-toad|issue-1276-timer-modes|issue-785-invite-verification|issue-787-completion-verification) ;;
+            issue-1219-native-intentions|issue-112-native-insights|issue-1190-toad|issue-1276-timer-modes|issue-785-invite-verification|issue-787-completion-verification|issue-965-mood-matrix-verification) ;;
             *) echo 'Unsupported feature branch'; exit 1 ;;
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -38,7 +42,7 @@ jobs:
         with:
           script: |
             const featureRef = process.env.FEATURE_REF;
-            if (!['issue-1219-native-intentions','issue-112-native-insights','issue-1190-toad','issue-1276-timer-modes','issue-785-invite-verification','issue-787-completion-verification'].includes(featureRef)) throw new Error('Unsupported feature branch');
+            if (!['issue-1219-native-intentions','issue-112-native-insights','issue-1190-toad','issue-1276-timer-modes','issue-785-invite-verification','issue-787-completion-verification','issue-965-mood-matrix-verification'].includes(featureRef)) throw new Error('Unsupported feature branch');
             const fs = require('fs');
             const cp = require('child_process');
             const git = (...args) => cp.execFileSync('git', args, {encoding:'utf8'}).trim();
@@ -67,6 +71,18 @@ jobs:
         run: |
           set -o pipefail
           device_id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; ds=[d for items in json.load(sys.stdin)["devices"].values() for d in items if "iPhone" in d["name"]]; ds.sort(key=lambda d: ("SE" not in d["name"], "17 Pro" not in d["name"])); print(ds[0]["udid"])')"
+          if [[ "$FEATURE_REF" == 'issue-965-mood-matrix-verification' ]]; then
+            device_id="$(python3 - <<'PYDEVICE'
+          import json, os, subprocess
+          models={'375':'iPhone-SE-3rd-generation','393':'iPhone-15','430':'iPhone-15-Plus','440':'iPhone-16-Pro-Max'}
+          width=os.environ['MOOD_WIDTH']
+          model=models[width]
+          runtimes=json.loads(subprocess.check_output(['xcrun','simctl','list','runtimes','-j']))['runtimes']
+          runtime=next(r['identifier'] for r in reversed(runtimes) if r.get('isAvailable') and '.iOS-' in r['identifier'])
+          print(subprocess.check_output(['xcrun','simctl','create','Mood QA '+width,'com.apple.CoreSimulator.SimDeviceType.'+model,runtime],text=True).strip())
+          PYDEVICE
+          )"
+          fi
           tests=(testIntentionsCreateSelectNoteAndBegin testIntentionsFailedNoteCanBeginWithoutSaving)
           if [[ "$FEATURE_REF" == 'issue-112-native-insights' ]]; then
             tests=(testJournalReflectionRequiresConsentAndClearsOnClose testJournalReflectionFailureRetainsSelectionAndRequiresFreshConsent)
@@ -83,6 +99,9 @@ jobs:
           if [[ "$FEATURE_REF" == 'issue-787-completion-verification' ]]; then
             tests=(testIssue787_completionAutosavesAndSurvivesRelaunch)
           fi
+          if [[ "$FEATURE_REF" == 'issue-965-mood-matrix-verification' ]]; then
+            tests=(testMoodShiftCellsAreFortyFourPointTargetsInsideTheWindow)
+          fi
           flags=()
           for test_name in "${tests[@]}"; do
             flags+=("-only-testing:StillPointAppUITests/StillPointAppUITests/$test_name")
@@ -96,7 +115,7 @@ jobs:
             const fs=require('fs');
             for(const file of ['/tmp/intentions-swift.log','/tmp/intentions-app.log']) {
               if(!fs.existsSync(file)) continue;
-              const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|passed|SUCCEEDED/i.test(line));
+              const lines=fs.readFileSync(file,'utf8').split('\n').filter(line=>/error:|failed|passed|SUCCEEDED|Issue965 viewport/i.test(line));
               core.notice(file + '\n' + [...new Set(lines)].slice(-20).join('\n').slice(-20000));
             }
 
