@@ -18,6 +18,9 @@ const ABOVE_BREAKPOINT_WIDTHS = [601, 620] as const;
 const VIEWPORT_HEIGHT = 667;
 /** #964: the minimum tap target, 44 × 44 (Apple's minimum, WCAG 2.5.5), in every layout. */
 const MIN_BOX_PX = 44;
+// WebKit can return 43.999969482421875 for a 44px DOMRect after transforms.
+// Keep rounding tolerance far below a rendered pixel; real shrinkage still fails.
+const SIZE_EPSILON_PX = 0.001;
 const TOLERANCE_PX = 1;
 const SIDES = ["before", "after"] as const;
 const BOX_COUNT = MOOD_KEYS.length * SIDES.length * 5;
@@ -74,8 +77,8 @@ function expectEveryBoxOnScreen(geometry: Geometry) {
   const boxes = Object.entries(geometry.boxes);
   expect(boxes).toHaveLength(BOX_COUNT);
   for (const [label, box] of boxes) {
-    expect(box.width, `${label} width`).toBeGreaterThanOrEqual(MIN_BOX_PX);
-    expect(box.height, `${label} height`).toBeGreaterThanOrEqual(MIN_BOX_PX);
+    expect(box.width + SIZE_EPSILON_PX, `${label} width`).toBeGreaterThanOrEqual(MIN_BOX_PX);
+    expect(box.height + SIZE_EPSILON_PX, `${label} height`).toBeGreaterThanOrEqual(MIN_BOX_PX);
     expect(box.left, `${label} should not start left of the viewport`).toBeGreaterThanOrEqual(0);
     expect(box.right, `${label} should not end right of the viewport`).toBeLessThanOrEqual(geometry.viewportWidth);
     expect(box.left, `${label} should start inside the matrix`).toBeGreaterThanOrEqual(geometry.matrix.left - TOLERANCE_PX);
