@@ -10,14 +10,14 @@ extension AppViewModel {
     ///   say, as web's `handleBegin` does and as `POST /api/sessions` requires.
     func beginSession(type: SessionType = .standard, track: Track = .primary, combined: Bool = false) {
         if combined {
-            currentView = .session(type: .standard, track: .primary, combined: true)
+            prepareIntentionStart(target: .session(type: .standard, track: .primary, combined: true))
         } else {
-            currentView = .session(type: type, track: track)
+            prepareIntentionStart(target: .session(type: type, track: track))
         }
     }
 
     func beginBreathCounting() {
-        currentView = .breathCounting
+        prepareIntentionStart(target: .breathCounting)
     }
 
     // MARK: - #840 Focus activity

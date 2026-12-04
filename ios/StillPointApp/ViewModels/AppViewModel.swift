@@ -24,6 +24,7 @@ import StillPointShared
 @MainActor
 final class AppViewModel {
     var currentView: AppView = .auth
+    var intentionStartRequest: IntentionStartRequest?
     /// Selected tab in `MainTabView`, lifted here so non-tab views (e.g. the Home
     /// app-gate pill) can navigate to a tab. Holds a `MainTab` raw value, which is
     /// the `TabView` selection tag.

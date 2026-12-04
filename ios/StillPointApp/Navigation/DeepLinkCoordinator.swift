@@ -141,6 +141,9 @@ final class DeepLinkCoordinator {
         if owner.isInSession {
             return
         }
+        // The tabbed shell can already be `.home` while Journal or Progress
+        // is selected. A Home reminder must select the actual Home tab too.
+        owner.selectedTab = MainTab.home.rawValue
         owner.currentView = .home
     }
 

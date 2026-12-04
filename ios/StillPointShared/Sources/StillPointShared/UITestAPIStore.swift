@@ -38,6 +38,7 @@ actor UITestAPIStore {
     private var settingsRequestCount = 0
     /// #1204: the fake buddy session (`UITestAPIStore+Buddy.swift`). In memory only.
     var buddy = UITestBuddyState()
+    var intentionAccounts: [String: UITestIntentionState] = [:]
     /// #957: set by the first `getSessions` call under `SP_UI_TEST_FORCE_SESSIONS_FAILURE=once`,
     /// which is the one that fails. In memory only, so each launch fails its first
     /// History load again.
