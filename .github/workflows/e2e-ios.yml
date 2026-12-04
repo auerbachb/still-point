@@ -13,7 +13,7 @@ permissions:
   actions: read
 jobs:
   generate-and-diagnose:
-    if: github.event.inputs.mode != 'logs'
+    if: github.event.inputs.mode != 'logs' && github.event.inputs.mode != 'asc'
     runs-on: macos-26
     timeout-minutes: 35
     env:
@@ -94,7 +94,7 @@ jobs:
             }
 
   read-prior-critical:
-    if: github.event.inputs.mode != 'generate'
+    if: github.event.inputs.mode != 'generate' && github.event.inputs.mode != 'asc'
     runs-on: ubuntu-latest
     steps:
       - name: Read completed critical failure log
@@ -111,3 +111,52 @@ jobs:
           text='\n'.join(selected[-25:])[-40000:]
           print('::notice::'+text.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PYLOG
+
+  inspect-testflight-readiness:
+    if: github.event.inputs.mode == 'asc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Read exact uploaded build metadata
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          ASC_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        with:
+          script: |
+            const crypto = require('crypto');
+            const releaseSha = '3f9a9df35fbffac33f82fd7599670ce14cbc0e7e';
+            const {ASC_KEY_ID:kid, ASC_ISSUER_ID:iss, ASC_PRIVATE_KEY:raw} = process.env;
+            if (!kid || !iss || !raw) throw new Error('App Store Connect credentials unavailable');
+            const now = Math.floor(Date.now()/1000);
+            const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+            const input = b64({alg:'ES256',kid,typ:'JWT'})+'.'+b64({iss,iat:now,exp:now+300,aud:'appstoreconnect-v1'});
+            const signature = crypto.sign('SHA256',Buffer.from(input),{key:raw.replace(/\\n/g,'\n'),dsaEncoding:'ieee-p1363'});
+            const token = input+'.'+signature.toString('base64url');
+            core.setSecret(token);
+            async function get(path) {
+              const response = await fetch('https://api.appstoreconnect.apple.com'+path,{method:'GET',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)});
+              if (!response.ok) throw new Error('App Store Connect read returned HTTP '+response.status);
+              return response.json();
+            }
+            const refs = await github.rest.git.listMatchingRefs({...context.repo,ref:'tags/ios-v'});
+            const tags = refs.data.filter(ref=>ref.object.sha===releaseSha).map(ref=>ref.ref.match(/^refs\/tags\/ios-v(\d+\.\d+\.\d+)-build([1-9]\d*)$/)).filter(Boolean);
+            if (!tags.length) throw new Error('No claimed build tag matches the verified upload commit');
+            const apps = await get('/v1/apps?filter[bundleId]=com.brettonauerbach.stillpoint&limit=2');
+            if (apps.data?.length !== 1) throw new Error('Expected one matching application');
+            const appId = apps.data[0].id;
+            const reports=[];
+            for (const tag of tags) {
+              const query = '/v1/builds?filter[app]='+encodeURIComponent(appId)+'&filter[preReleaseVersion.version]='+encodeURIComponent(tag[1])+'&filter[version]='+encodeURIComponent(tag[2])+'&include=preReleaseVersion,buildBetaDetail&limit=5';
+              const result = await get(query);
+              for (const build of result.data??[]) {
+                const detailId=build.relationships?.buildBetaDetail?.data?.id;
+                const detail=(result.included??[]).find(item=>item.type==='buildBetaDetails'&&item.id===detailId);
+                reports.push({tag:tag[0].replace('refs/tags/',''),commit:releaseSha,marketingVersion:tag[1],buildNumber:build.attributes?.version,buildId:build.id,processingState:build.attributes?.processingState,expired:build.attributes?.expired,uploadedDate:build.attributes?.uploadedDate,internalBuildState:detail?.attributes?.internalBuildState,externalBuildState:detail?.attributes?.externalBuildState,appStoreConnectURL:'https://appstoreconnect.apple.com/apps/'+appId+'/testflight/ios/'+build.id});
+              }
+            }
+            core.notice('Read-only TestFlight metadata: '+JSON.stringify(reports));
+            if (!reports.length) throw new Error('Claimed upload not found in App Store Connect');
