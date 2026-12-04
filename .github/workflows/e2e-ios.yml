@@ -142,9 +142,13 @@ jobs:
               if (!response.ok) throw new Error('App Store Connect read returned HTTP '+response.status);
               return response.json();
             }
-            const refs = await github.rest.git.listMatchingRefs({...context.repo,ref:'tags/ios-v'});
-            const tags = refs.data.filter(ref=>ref.object.sha===releaseSha).map(ref=>ref.ref.match(/^refs\/tags\/ios-v(\d+\.\d+\.\d+)-build([1-9]\d*)$/)).filter(Boolean);
-            if (!tags.length) throw new Error('No claimed build tag matches the verified upload commit');
+            const tagName = 'ios-v1.0.3-build55';
+            let object = (await github.rest.git.getRef({...context.repo,ref:'tags/'+tagName})).data.object;
+            for (let depth=0; object.type==='tag' && depth<5; depth++) {
+              object = (await github.rest.git.getTag({...context.repo,tag_sha:object.sha})).data.object;
+            }
+            if (object.type!=='commit' || object.sha!==releaseSha) throw new Error('Claimed tag does not resolve to the verified upload commit');
+            const tags = [[tagName,'1.0.3','55']];
             const apps = await get('/v1/apps?filter[bundleId]=com.brettonauerbach.stillpoint&limit=2');
             if (apps.data?.length !== 1) throw new Error('Expected one matching application');
             const appId = apps.data[0].id;
