@@ -610,9 +610,12 @@ struct SessionView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .opacity(sandShown || (!minimalView && displayMode == .blocks) ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            .accessibilityRepresentation {
+                Text(vm.timeString)
                     .accessibilityIdentifier("session.timerLabel")
                     .accessibilityLabel("Time remaining \(vm.timeString)")
-                    // Visibility state for UI tests: "sand" hides the digits.
                     .accessibilityValue(sandShown ? "sand" : (!minimalView && displayMode == .blocks ? "blocks" : "digits"))
             }
 

@@ -30,8 +30,8 @@ public enum TimerDisplayMode: String, CaseIterable, Sendable {
 public enum TimerDisplayModePrefs {
     public static let key = "sp_timerDisplayMode"
     public static func load(defaults: UserDefaults = .standard) -> TimerDisplayMode {
-        if let data = defaults.data(forKey: key) {
-            guard let record = try? JSONDecoder().decode(Record.self, from: data),
+        if defaults.object(forKey: key) != nil {
+            guard let data = defaults.data(forKey: key), let record = try? JSONDecoder().decode(Record.self, from: data),
                   record.version == 1, let mode = TimerDisplayMode(rawValue: record.mode) else { return .numberBlocks }
             return mode
         }
