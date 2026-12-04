@@ -20,5 +20,5 @@ export const GET = withApiHandler("Get thoughts", async () => {
     .where(eq(thoughts.userId, auth.user.userId))
     .orderBy(desc(thoughts.dayNumber), asc(thoughts.timeInSession));
 
-  return NextResponse.json({ thoughts: userThoughts });
+  return NextResponse.json({ thoughts: userThoughts }, { headers: { "Cache-Control": "no-store" } });
 });

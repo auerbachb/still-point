@@ -20,7 +20,8 @@ struct MainTabView: View {
                 }
                 .tag(MainTab.progress.rawValue)
 
-            ThoughtJournalView()
+            ThoughtJournalView(appVM: appVM)
+                .id(appVM.authGeneration)
                 .tabItem {
                     Label("JOURNAL", systemImage: "book")
                         .accessibilityIdentifier(MainTab.journal.accessibilityIdentifier)
