@@ -32,11 +32,19 @@ for (const reduced of [false, true]) {
     await page.getByRole("combobox", { name: "Timer display", exact: true }).selectOption("ambient-fill");
     const scene = page.locator('[data-timer-scene="ambient-fill"]');
     await expect(scene).toBeVisible();
-    const outline = await scene.locator("circle").last().boundingBox();
+    // The session's entrance can translate the whole screen. Measure the
+    // shape within its SVG so that transition is not mistaken for a pulse.
+    const shapeBounds = () => scene.locator("circle").last().evaluate(element => {
+      const shape = element.getBoundingClientRect();
+      const svg = element.ownerSVGElement!.getBoundingClientRect();
+      return { x: shape.left - svg.left, y: shape.top - svg.top, width: shape.width, height: shape.height };
+    });
+    const outline = await shapeBounds();
     const initial = Number(await scene.locator("rect").getAttribute("height"));
     await page.clock.runFor(3000);
     expect(Number(await scene.locator("rect").getAttribute("height"))).toBeGreaterThan(initial);
-    expect(await scene.locator("circle").last().boundingBox()).toEqual(outline);
+    const after = await shapeBounds();
+    for (const key of ["x", "y", "width", "height"] as const) expect(after[key]).toBeCloseTo(outline[key], 3);
     await expect(page.locator("[data-session-timer-visual]")).toContainText("remaining");
     await expect(page.getByRole("combobox", { name: "Timer scene", exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
