@@ -35,8 +35,9 @@ for (const reduced of [false, true]) {
     // The session's entrance can translate the whole screen. Measure the
     // shape within its SVG so that transition is not mistaken for a pulse.
     const shapeBounds = () => scene.locator("circle").last().evaluate(element => {
+      if (!(element instanceof SVGElement) || !element.ownerSVGElement) throw new Error("Expected an SVG circle");
       const shape = element.getBoundingClientRect();
-      const svg = element.ownerSVGElement!.getBoundingClientRect();
+      const svg = element.ownerSVGElement.getBoundingClientRect();
       return { x: shape.left - svg.left, y: shape.top - svg.top, width: shape.width, height: shape.height };
     });
     const outline = await shapeBounds();
