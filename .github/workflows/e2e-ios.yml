@@ -26,7 +26,7 @@ jobs:
       - name: Validate source feature branch
         run: |
           case "$FEATURE_REF" in
-            issue-1219-native-intentions|issue-112-native-insights|issue-1190-toad|issue-1276-timer-modes|issue-785-invite-verification|issue-787-completion-verification|issue-965-mood-matrix-verification) ;;
+            issue-1219-native-intentions|issue-112-native-insights|issue-1190-toad|issue-1276-timer-modes|issue-785-invite-verification|issue-787-completion-verification|issue-965-mood-matrix-verification|issue-1201-restart-verification) ;;
             *) echo 'Unsupported feature branch'; exit 1 ;;
           esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -42,7 +42,7 @@ jobs:
         with:
           script: |
             const featureRef = process.env.FEATURE_REF;
-            if (!['issue-1219-native-intentions','issue-112-native-insights','issue-1190-toad','issue-1276-timer-modes','issue-785-invite-verification','issue-787-completion-verification','issue-965-mood-matrix-verification'].includes(featureRef)) throw new Error('Unsupported feature branch');
+            if (!['issue-1219-native-intentions','issue-112-native-insights','issue-1190-toad','issue-1276-timer-modes','issue-785-invite-verification','issue-787-completion-verification','issue-965-mood-matrix-verification','issue-1201-restart-verification'].includes(featureRef)) throw new Error('Unsupported feature branch');
             const fs = require('fs');
             const cp = require('child_process');
             const git = (...args) => cp.execFileSync('git', args, {encoding:'utf8'}).trim();
@@ -101,6 +101,9 @@ jobs:
           fi
           if [[ "$FEATURE_REF" == 'issue-965-mood-matrix-verification' ]]; then
             tests=("testMoodShiftCellsAt${MOOD_WIDTH}Points")
+          fi
+          if [[ "$FEATURE_REF" == 'issue-1201-restart-verification' ]]; then
+            tests=(testIssue1201_sessionScreenTogglesHideRestoreAndPersistAcrossRelaunch testIssue1201_minimalViewHidesEverythingThenRestoresSavedLayout)
           fi
           flags=()
           for test_name in "${tests[@]}"; do
