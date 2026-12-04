@@ -120,3 +120,11 @@ Used when the auth screen is shown:
 API. `IntentionsUITests.swift` creates/selects a goal through the real native UI,
 then verifies that a failed note remains editable and beginning without saving is
 an explicit action. The fake is account-keyed and never contacts Telegram.
+
+### Journal reflections
+
+`SP_UI_TEST_JOURNAL_INSIGHTS=1` enables the in-memory reflections API with two
+synthetic notes and a three-attempt quota. `SP_UI_TEST_JOURNAL_INSIGHTS_FAILURE=1`
+returns a provider failure after counting the attempt. These never call a live
+AI provider. The critical lane covers per-request consent, cited sources, closing
+without saving results, and retained selection/fresh consent after failure.

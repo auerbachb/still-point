@@ -65,6 +65,24 @@ source notes, provider-change review and account-adoption races.
 
 Tests use mocked providers; they do not establish live model availability,
 pricing, provider retention or the quality of generated interpretations. No AI
-credentials are present in this Cloud environment. Live provider validation and
-native iOS reflections UI remain open on #112; the existing native Journal is
-unchanged by this web/API increment.
+credentials are present in this Cloud environment. Live provider validation remains open on #112.
+
+## Native iOS
+
+The native Journal uses the same consent, source-reference and quota API. Its
+reflection sheet clears selection/consent on opening, requires fresh consent
+for each request, and drops output on closing, tab changes or account changes.
+The client checks the shared credential owner before sending and after receiving
+responses, verifying an unknown credential owner through read-only `/api/auth/identity`
+first. That endpoint does not run `/me`’s practice-day recovery calculations or
+trust a stale scene’s calendar context. Journal
+reads use that same owner guard; the tab is keyed to the
+identity generation so old loaded or pending notes cannot carry into a newly
+adopted account. Private note reads also carry `Cache-Control: no-store`.
+
+The native client allows 30 seconds for a reflection request, matching the
+server function's budget around its 20-second provider call. Unit contracts and
+two critical-lane UI scenarios cover consent/source notes, clearing output, and
+failure/quota recovery using the in-memory fake. macOS compilation and simulator
+validation are still pending for this native increment; these statements describe
+the implementation, not live provider or physical-device verification.
