@@ -282,6 +282,15 @@ export default function StillPoint() {
     if (!user || !authChecked) return;
     const sessionParam = new URLSearchParams(window.location.search).get("session");
     if (sessionParam !== "quick" && sessionParam !== "standard") return;
+    // A catch-all segment change remounts this page. Keep the start request
+    // until the canonical Home route is mounted, then open and consume it.
+    if (rawTab === undefined) {
+      const pending = new URLSearchParams({ session: sessionParam });
+      const invite = new URLSearchParams(window.location.search).get("buddy")?.trim();
+      if (invite) pending.set("buddy", invite);
+      router.replace(`${pathForTab(DEFAULT_TAB)}?${pending.toString()}`);
+      return;
+    }
     setActiveSessionType(sessionParam);
     // #240: this deep-link path bypasses handleBegin, which normally sets the
     // track explicitly — without this, a stale `second` track from an earlier

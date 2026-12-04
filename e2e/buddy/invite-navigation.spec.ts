@@ -37,10 +37,12 @@ for (const path of ["/app", "/app/progress", "/app/buddy"]) {
   });
 }
 
-test("sit deep link retains the invite until completion is dismissed", async ({ page, ensureLoggedIn, mockApiState }) => {
+for (const path of ["/app", "/app/progress"]) {
+for (const session of ["standard", "quick"]) {
+test(`${session} sit link from ${path} retains its invite through completion`, async ({ page, ensureLoggedIn, mockApiState }) => {
   await ensureLoggedIn();
   const joins = await installBuddyJoin(page, mockApiState);
-  await page.goto("/app/progress?session=standard&buddy=synthetic-invite");
+  await page.goto(`${path}?session=${session}&buddy=synthetic-invite`);
   await expect(page.locator("[data-session-timer-digits]")).toBeVisible();
   expect(joins()).toBe(0);
   await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
@@ -52,3 +54,16 @@ test("sit deep link retains the invite until completion is dismissed", async ({ 
   await expect(page).toHaveURL(/\/app\/buddy$/);
   expect(joins()).toBe(1);
 });
+
+}
+}
+
+for (const session of ["standard", "quick"]) {
+  test(`root ${session} sit link starts without a Buddy invite`, async ({ page, ensureLoggedIn }) => {
+    await ensureLoggedIn();
+    await page.goto(`/app?session=${session}`);
+    await expect(page.locator("[data-session-timer-digits]")).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/progress$/);
+    await expect(page.getByRole("heading", { name: "Shared session" })).toHaveCount(0);
+  });
+}
