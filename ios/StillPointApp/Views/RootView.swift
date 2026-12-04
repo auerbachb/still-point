@@ -10,6 +10,7 @@ struct RootView: View {
     /// #887: UI-test mode only. Settings requests `UITestAPIStore` has received.
     @State private var uiTestSettingsRequestCount = 0
     @State private var uiTestBuddyJoinCount = 0
+    @State private var uiTestBuddyJoinFinishedCount = 0
 
     private enum Constants {
         static let routeAnimationDuration: Double = 0.3
@@ -64,6 +65,9 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UITestBuddyJoinRequests.didRecord)) { note in
             guard let count = note.userInfo?[UITestBuddyJoinRequests.countKey] as? Int else { return }
             uiTestBuddyJoinCount = max(uiTestBuddyJoinCount, count)
+            if let finished = note.userInfo?[UITestBuddyJoinRequests.finishedCountKey] as? Int {
+                uiTestBuddyJoinFinishedCount = max(uiTestBuddyJoinFinishedCount, finished)
+            }
         }
         .animation(.easeInOut(duration: Constants.routeAnimationDuration), value: appVM.currentView)
         .animation(.easeInOut(duration: Constants.loadingAnimationDuration), value: appVM.showsLoadingOverlay)
@@ -266,6 +270,13 @@ struct RootView: View {
         AccessibilityMarkerView(
             identifier: Constants.buddyJoinCountIdentifier,
             value: String(uiTestBuddyJoinCount)
+        )
+        .uiTestMarkerFrame()
+
+        // #785: confirms the held transport actually completed after sign-out.
+        AccessibilityMarkerView(
+            identifier: "uiTest.buddyJoinFinishedCount",
+            value: String(uiTestBuddyJoinFinishedCount)
         )
         .uiTestMarkerFrame()
 

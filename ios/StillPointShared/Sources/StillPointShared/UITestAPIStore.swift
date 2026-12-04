@@ -38,6 +38,7 @@ actor UITestAPIStore {
     private var settingsRequestCount = 0
     /// #1204: the fake buddy session (`UITestAPIStore+Buddy.swift`). In memory only.
     var buddy = UITestBuddyState()
+    var heldBuddyJoin: CheckedContinuation<Void, Never>?
     var intentionAccounts: [String: UITestIntentionState] = [:]
     var journalInsightAttempts: [String: Int] = [:]
     /// #957: set by the first `getSessions` call under `SP_UI_TEST_FORCE_SESSIONS_FAILURE=once`,
@@ -184,8 +185,11 @@ actor UITestAPIStore {
     // MARK: - Auth
 
     func signup(email: String, username: String, password: String) -> UserDTO {
+        // A newly registered account is not the previous fixture identity.
+        store = UITestStore.makeDefault(seedAuthenticated: true)
+        notificationPreferences = Self.defaultNotificationPreferences()
         store.user = UserDTO(
-            id: store.user.id,
+            id: UUID().uuidString,
             email: email,
             username: username,
             isPublic: store.user.isPublic,
@@ -229,11 +233,13 @@ actor UITestAPIStore {
     func logout() -> Bool {
         store.isAuthenticated = false
         persist()
+        releaseHeldBuddyJoin()
         return true
     }
 
     /// Returns `true` when `APIClient` should also clear its local session artifacts.
     func deleteAccount() -> Bool {
+        releaseHeldBuddyJoin()
         store.isAuthenticated = false
         store.sessions = []
         store.thoughts = []
