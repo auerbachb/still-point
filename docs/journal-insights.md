@@ -83,6 +83,8 @@ adopted account. Private note reads also carry `Cache-Control: no-store`.
 The native client allows 30 seconds for a reflection request, matching the
 server function's budget around its 20-second provider call. Unit contracts and
 two critical-lane UI scenarios cover consent/source notes, clearing output, and
-failure/quota recovery using the in-memory fake. macOS compilation and simulator
-validation are still pending for this native increment; these statements describe
-the implementation, not live provider or physical-device verification.
+failure/quota recovery using the in-memory fake. Shared Swift tests, unsigned
+iPhone/Watch compilation and both focused small-iPhone scenarios passed
+([47239215448](https://github.com/auerbachb/still-point/actions/runs/47239215448)).
+The combined smoke/critical regression evidence is tracked in #1274 and #1280.
+These checks do not establish live provider or physical-device behavior.
