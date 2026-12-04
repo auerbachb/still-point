@@ -9,6 +9,7 @@ import StillPointShared
 /// preferences, not account settings. They bind straight to `SessionScreenPrefsStore`,
 /// so they stay enabled while an account write is in flight.
 struct SettingsSessionScreenSection: View {
+    @State private var displayMode = TimerDisplayModePrefs.load()
     private var store: SessionScreenPreferenceStore { SessionScreenPreferenceStore.shared }
 
     var body: some View {
@@ -19,6 +20,16 @@ struct SettingsSessionScreenSection: View {
                 .tracking(2)
 
             VStack(alignment: .leading, spacing: SPSpacing.s3) {
+                Picker("Timer display", selection: $displayMode) {
+                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("settings.timerDisplayMode")
+                .onChange(of: displayMode) { _, mode in TimerDisplayModePrefs.save(mode) }
+                Text(displayMode.detail).font(.caption).foregroundStyle(.secondary)
+                Text("Saved on this device for your next sit. Minimal view always shows a number.")
+                    .font(.caption).foregroundStyle(.secondary)
                 toggle(
                     "Block grid",
                     detail: "The row of boxes that fills as the sit runs.",
@@ -79,7 +90,13 @@ struct SettingsSessionScreenSection: View {
     private func binding(_ field: SessionScreenField) -> Binding<Bool> {
         Binding(
             get: { field.value(in: store.prefs) },
-            set: { store.setValue($0, for: field) }
+            set: { value in
+                store.setValue(value, for: field)
+                if field == .blockGrid && displayMode != .carrier {
+                    displayMode = value ? (displayMode == .blocks ? .blocks : .numberBlocks) : .number
+                    TimerDisplayModePrefs.save(displayMode)
+                }
+            }
         )
     }
 }

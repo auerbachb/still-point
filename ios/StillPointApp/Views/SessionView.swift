@@ -22,7 +22,8 @@ struct SessionView: View {
     /// #1190: opt-in sand-carrier display for the full solo view, seeded from the
     /// persisted preference at init and written back when the toggle is tapped.
     @State private var sandScene = TimerDisplayPrefs.scene
-    @State private var sandAnimation: Bool
+    @State private var displayMode = TimerDisplayModePrefs.load()
+    private var sandAnimation: Bool { displayMode == .carrier }
     /// #1203: measured height of the tracking bar and control panel. The estimate
     /// holds the first frame so the timer does not draw under the pills.
     @State private var secondaryChromeHeight = CGFloat(SessionControlLayout.estimatedSecondaryHeight)
@@ -34,7 +35,9 @@ struct SessionView: View {
     @State private var thoughtCaptureCardHeight: CGFloat = 0
     /// #75: which optional components render. Minimal view overrides the saved toggles.
     private var screenVisibility: SessionScreenPrefs {
-        vm.sessionScreenPrefs.resolved(minimal: minimalView)
+        var prefs = vm.sessionScreenPrefs.resolved(minimal: minimalView)
+        if !minimalView && displayMode != .carrier { prefs.showBlockGrid = displayMode != .number }
+        return prefs
     }
     /// Drives the fade-out "tap to come back" hint each time minimal view is entered.
     @State private var minimalHintVisible = false
@@ -71,7 +74,6 @@ struct SessionView: View {
         // that should start minimal never flashes the full screen first.
         self._minimalView = State(initialValue: MinimalSessionViewPrefs.isMinimalSessionViewEnabled)
         // #1190: same pre-first-frame seeding for the sand display preference.
-        self._sandAnimation = State(initialValue: TimerDisplayPrefs.isSandAnimationEnabled)
     }
 
     var body: some View {
@@ -396,8 +398,8 @@ struct SessionView: View {
     /// the choice carries into the next sit. 44 pt target, outside the hold-gesture area.
     private var sandToggleButton: some View {
         Button {
-            sandAnimation.toggle()
-            TimerDisplayPrefs.setSandAnimationEnabled(sandAnimation)
+            displayMode = sandAnimation ? (vm.sessionScreenPrefs.showBlockGrid ? .numberBlocks : .number) : .carrier
+            TimerDisplayModePrefs.save(displayMode)
         } label: {
             Text(sandAnimation ? "Show digits" : "Show sand timer")
                 .font(SPFont.mono(13))
@@ -607,12 +609,14 @@ struct SessionView: View {
                     )
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .opacity(sandShown ? 0 : 1)
+                    .opacity(sandShown || (!minimalView && displayMode == .blocks) ? 0 : 1)
                     .accessibilityIdentifier("session.timerLabel")
                     .accessibilityLabel("Time remaining \(vm.timeString)")
                     // Visibility state for UI tests: "sand" hides the digits.
-                    .accessibilityValue(sandShown ? "sand" : "digits")
+                    .accessibilityValue(sandShown ? "sand" : (!minimalView && displayMode == .blocks ? "blocks" : "digits"))
             }
+
+            .frame(height: !minimalView && displayMode == .blocks ? 1 : nil)
 
             // #669: minimal view is the countdown alone — everything below
             // it is chrome and goes away until the user taps to come back.
@@ -621,6 +625,13 @@ struct SessionView: View {
                 Spacer(minLength: 0)
             } else {
                 sandToggleButton
+                Picker("Timer display", selection: $displayMode) {
+                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("session.timerDisplayMode")
+                .onChange(of: displayMode) { _, value in TimerDisplayModePrefs.save(value) }
                 if sandShown {
                     Picker("Timer scene", selection: $sandScene) {
                         Text("Sand carrier").tag(TimerDisplayPrefs.Scene.sand)

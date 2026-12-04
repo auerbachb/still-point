@@ -1,5 +1,7 @@
 "use client";
 
+import { TIMER_DISPLAY_MODES, loadTimerDisplayMode, saveTimerDisplayMode, type TimerDisplayMode } from "@/lib/timerDisplayMode";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
@@ -99,6 +101,7 @@ export function SettingsView({
   const [breathKeyBinding, setBreathKeyBinding] = useState<BreathKeyBinding>("Space");
   const [hideDistractionHyperfocusControls, setHideDistractionHyperfocusControls] = useState(false);
   // #75: Session screen group. Seeded with defaults so SSR matches; loaded in the effect below.
+  const [timerDisplayMode, setTimerDisplayMode] = useState<TimerDisplayMode>("number-blocks");
   const [sessionScreenPrefs, setSessionScreenPrefs] = useState<DisplayPrefs>(DEFAULT_DISPLAY_PREFS);
   const [editingUsername, setEditingUsername] = useState(false);
   const [usernameInput, setUsernameInput] = useState(user.username);
@@ -201,6 +204,7 @@ export function SettingsView({
       loadTrackingControlPrefs().hideDistractionHyperfocusControls,
     );
     setSessionScreenPrefs(loadDisplayPrefs());
+    setTimerDisplayMode(loadTimerDisplayMode());
   }, []);
 
   const handleSessionScreenToggle = (key: (typeof SESSION_SCREEN_TOGGLES)[number]["key"]) => {
@@ -208,7 +212,11 @@ export function SettingsView({
     const current = loadDisplayPrefs();
     const next = { ...current, [key]: !current[key] };
     saveDisplayPrefs(next);
-    setSessionScreenPrefs(next);
+    if (key === "showBlockGrid" && timerDisplayMode !== "carrier") {
+      const mode = next.showBlockGrid ? (timerDisplayMode === "blocks" ? "blocks" : "number-blocks") : "number";
+      saveTimerDisplayMode(mode); setTimerDisplayMode(mode);
+    }
+    setSessionScreenPrefs(loadDisplayPrefs());
   };
 
   const handleKeepScreenAwakeToggle = () => {
@@ -619,6 +627,17 @@ export function SettingsView({
           >
             Session screen
           </div>
+          <label style={{ padding: 16, background: "var(--surface-1)", borderRadius: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+            Timer display
+            <select aria-label="Timer display" value={timerDisplayMode} onChange={event => {
+              const mode = event.target.value as TimerDisplayMode;
+              saveTimerDisplayMode(mode); setTimerDisplayMode(mode); setSessionScreenPrefs(loadDisplayPrefs());
+            }} style={{ minHeight: 44, padding: 8, background: "var(--surface-1)", color: "var(--fg)", border: "1px solid var(--border-2)", borderRadius: 8 }}>
+              {TIMER_DISPLAY_MODES.map(mode => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+            </select>
+            <span style={{ color: "var(--fg-3)", fontSize: 13 }}>{TIMER_DISPLAY_MODES.find(mode => mode.id === timerDisplayMode)?.description}</span>
+            <span style={{ color: "var(--fg-3)", fontSize: 13 }}>Saved in this browser for your next sit. Minimal view always shows a number.</span>
+          </label>
           {SESSION_SCREEN_TOGGLES.map(({ key, label, description }) => {
             const shown = sessionScreenPrefs[key];
             return (
