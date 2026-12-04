@@ -69,8 +69,9 @@ Temporary minimal view means **Number only for this sit's current view**, preser
 the saved mode. This preserves today's reliable, readable escape hatch. Returning
 to full view restores the chosen mode. A later design can offer a minimal form of
 each renderer after user review; this proposal does not silently change that
-contract. Buddy sessions initially resolve to Number + blocks using their shared
-clock, retain the stored solo choice, and restore it on a supported solo sit.
+contract. Buddy sessions keep their existing numeric timer, shared clock and component
+visibility. Display choices and hide shortcuts apply to solo sessions; a buddy
+sit retains the stored solo choice and restores it on a supported solo sit.
 
 ## Shared extension model
 
@@ -150,3 +151,13 @@ Slow shape is a described option, not an implementation commitment in these
 three increments. Existing carrier work and visual review remain in #1190.
 The follow-ups should link their implementation evidence here and record any
 change to the mode/fallback contract before shipping it.
+
+## Implementation status
+
+#1280 implements the first two follow-ups with Number, Blocks, Number + blocks,
+Carrier and Ambient fill. The versioned mode record is separate from the legacy component
+record. Reading a legacy choice migrates its effective presentation without
+deleting the old record; only an explicit selection writes the new record.
+Static modes own their block grid. Carrier keeps the separately saved optional
+grid setting. Existing show/hide shortcuts remain alongside the mode selector.
+Ambient fill also implements the renderer/model portion of #1278. It shares normalized progress fixtures, adds no clock or implicit animation, and remains opt-in. The real-device energy and owner aesthetic checks in #1278 are unverified; no performance or physical-device result is implied.

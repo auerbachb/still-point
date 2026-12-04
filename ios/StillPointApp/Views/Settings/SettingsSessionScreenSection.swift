@@ -9,6 +9,8 @@ import StillPointShared
 /// preferences, not account settings. They bind straight to `SessionScreenPrefsStore`,
 /// so they stay enabled while an account write is in flight.
 struct SettingsSessionScreenSection: View {
+    @State private var displayMode = TimerDisplayModePrefs.load()
+    @State private var choosingDisplayMode = false
     private var store: SessionScreenPreferenceStore { SessionScreenPreferenceStore.shared }
 
     var body: some View {
@@ -19,6 +21,29 @@ struct SettingsSessionScreenSection: View {
                 .tracking(2)
 
             VStack(alignment: .leading, spacing: SPSpacing.s3) {
+                Button { choosingDisplayMode = true } label: {
+                    HStack {
+                        Text("Timer display")
+                        Spacer()
+                        Text(displayMode.label).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Timer display")
+                .accessibilityValue(displayMode.label)
+                .accessibilityIdentifier("settings.timerDisplayMode")
+                .confirmationDialog("Timer display", isPresented: $choosingDisplayMode, titleVisibility: .visible) {
+                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in
+                        Button(mode.label) { displayMode = mode; TimerDisplayModePrefs.save(mode) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
+                Text(displayMode.detail).font(.caption).foregroundStyle(.secondary)
+                Text("Saved on this device for your next sit. Minimal view always shows a number.")
+                    .font(.caption).foregroundStyle(.secondary)
                 toggle(
                     "Block grid",
                     detail: "The row of boxes that fills as the sit runs.",
@@ -52,6 +77,10 @@ struct SettingsSessionScreenSection: View {
                     .stroke(SPColor.border1)
             )
         }
+        .onAppear { displayMode = TimerDisplayModePrefs.load() }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            displayMode = TimerDisplayModePrefs.load()
+        }
     }
 
     private func toggle(
@@ -78,8 +107,17 @@ struct SettingsSessionScreenSection: View {
     /// second Settings scene cannot be overwritten by a stale copy.
     private func binding(_ field: SessionScreenField) -> Binding<Bool> {
         Binding(
-            get: { field.value(in: store.prefs) },
-            set: { store.setValue($0, for: field) }
+            get: {
+                if field == .blockGrid && displayMode != .carrier && displayMode != .ambientFill { return displayMode != .number }
+                return field.value(in: store.prefs)
+            },
+            set: { value in
+                store.setValue(value, for: field)
+                if field == .blockGrid && displayMode != .carrier && displayMode != .ambientFill {
+                    displayMode = value ? (displayMode == .blocks ? .blocks : .numberBlocks) : .number
+                    TimerDisplayModePrefs.save(displayMode)
+                }
+            }
         )
     }
 }

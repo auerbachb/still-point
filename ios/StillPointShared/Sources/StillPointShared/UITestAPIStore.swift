@@ -40,6 +40,7 @@ actor UITestAPIStore {
     var buddy = UITestBuddyState()
     var heldBuddyJoin: CheckedContinuation<Void, Never>?
     var intentionAccounts: [String: UITestIntentionState] = [:]
+    var journalInsightAttempts: [String: Int] = [:]
     /// #957: set by the first `getSessions` call under `SP_UI_TEST_FORCE_SESSIONS_FAILURE=once`,
     /// which is the one that fails. In memory only, so each launch fails its first
     /// History load again.

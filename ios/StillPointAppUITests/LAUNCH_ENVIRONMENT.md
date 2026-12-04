@@ -125,3 +125,11 @@ an explicit action. The fake is account-keyed and never contacts Telegram.
 The fake signup creates a new identity and fresh account data. Buddy guest seats
 are scoped to the user who sent the join, so a replacement account cannot read a
 previous account's seat. These behaviors apply only in UI-test mode.
+
+### Journal reflections
+
+`SP_UI_TEST_JOURNAL_INSIGHTS=1` enables the in-memory reflections API with two
+synthetic notes and a three-attempt quota. `SP_UI_TEST_JOURNAL_INSIGHTS_FAILURE=1`
+returns a provider failure after counting the attempt. These never call a live
+AI provider. The critical lane covers per-request consent, cited sources, closing
+without saving results, and retained selection/fresh consent after failure.

@@ -113,11 +113,49 @@ describe("BlockTimer rendering", () => {
   });
 
   it("keeps server-synced buddy timers numeric despite a saved toad choice", async () => {
-    localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ sandAnimation: true, sandScene: "toad" }));
+    localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ sandAnimation: true, sandScene: "toad", showBlockGrid: false }));
     const { container } = await mount({ totalSeconds: 130, isActive: false, controlledElapsed: 10 });
     expect(digits(container).textContent).toBe("2:00");
+    expect(container.querySelector('button[aria-label="Hide numerical timer"]')).toBeNull();
+    expect(blockLabels(container)).toEqual([]);
     expect(container.querySelector("[data-timer-scene]")).toBeNull();
     expect(container.querySelector('select[aria-label="Timer scene"]')).toBeNull();
+  });
+
+  it("switches static modes without resetting elapsed time", async () => {
+    const { container } = await mount({ totalSeconds: 130 });
+    await advance(30_000);
+    const picker = container.querySelector('select[aria-label="Timer display"]') as HTMLSelectElement;
+    await act(async () => {
+      picker.value = "blocks";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(digits(container).textContent).toBe("1:40");
+    expect(digits(container).getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector("[data-session-timer-accessible]")?.textContent).toContain("1 minute 40 seconds remaining");
+    expect(blockLabels(container).length).toBeGreaterThan(0);
+    await act(async () => {
+      picker.value = "number";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(digits(container).textContent).toBe("1:40");
+    expect(digits(container).getAttribute("aria-hidden")).toBe("false");
+    expect(blockLabels(container)).toEqual([]);
+    await advance(1000);
+    expect(digits(container).textContent).toBe("1:39");
+  });
+
+  it("does not rewrite saved display choices when a future mode falls back or minimal view changes", async () => {
+    const legacy = JSON.stringify({ showTimer: false, sandAnimation: true, sandScene: "toad", showBlockGrid: false });
+    const future = JSON.stringify({ version: 2, mode: "future-shape" });
+    localStorage.setItem("stillpoint_display_prefs", legacy);
+    localStorage.setItem("stillpoint_timer_display_mode", future);
+    const { rerender } = await mount({ totalSeconds: 130, isActive: false });
+    expect(localStorage.getItem("stillpoint_display_prefs")).toBe(legacy);
+    await rerender({ minimal: true });
+    await rerender({ minimal: false });
+    expect(localStorage.getItem("stillpoint_display_prefs")).toBe(legacy);
+    expect(localStorage.getItem("stillpoint_timer_display_mode")).toBe(future);
   });
 
   it("renders only the digits in minimal view, even with the digits hidden", async () => {
