@@ -508,9 +508,13 @@ public actor APIClient {
             }
             return try JSONDecoder().decode(T.self, from: data)
         }
-        // An offline cached identity can precede the first successful /me.
-        // Verify the credentials rather than trusting that cached account ID.
-        if CredentialOwner.shared.snapshot.accountId == nil { _ = try await me() }
+        // Verify an unknown owner without /me's practice-day side effects:
+        // a stale scene cannot supply the new account's credited calendar date.
+        if CredentialOwner.shared.snapshot.accountId == nil {
+            let before = CredentialOwner.shared.snapshot
+            let identity: CredentialIdentityResponse = try await get("/api/auth/identity")
+            CredentialOwner.shared.confirm(accountId: identity.userId, ifStillCurrent: before)
+        }
         try Task.checkCancellation()
         let owner = CredentialOwner.shared.snapshot
         guard owner.accountId == ownerId else { throw CancellationError() }
@@ -916,3 +920,5 @@ private struct IntentionWriteResponse: Decodable { let intention: IntentionDTO }
 private struct IntentionPreferencesResponse: Decodable { let preferences: IntentionPreferencesDTO }
 private struct IntentionNoteResponse: Decodable { let note: IntentionNoteDTO }
 private struct IntentionDisconnectResponse: Decodable { let disconnected: Bool }
+
+private struct CredentialIdentityResponse: Decodable { let userId: String }
