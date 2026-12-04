@@ -845,7 +845,9 @@ final class StillPointAppUITests: XCTestCase {
         }
         // #964 enlarged cells to 44pt: all current iPhones now stack. The
         // former 440pt side-by-side expectation in #965 is no longer valid.
-        if window.width < 548 {
+        let columnWidth = app.buttons["completion.returnButtonTop"].frame.width
+        XCTAssertGreaterThan(columnWidth, 0)
+        if columnWidth < 548 {
             XCTAssertGreaterThan(after.frame.minY, before.frame.maxY, "BEFORE must stack above AFTER")
         } else {
             XCTAssertEqual(after.frame.midY, before.frame.midY, accuracy: 1)
@@ -860,7 +862,12 @@ final class StillPointAppUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["completion.moodMatrixSavedIndicator"].waitForExistence(timeout: 10))
         cell.tap()
         XCTAssertEqual(cell.value as? String, "not selected")
-        XCTAssertTrue(app.staticTexts["completion.moodMatrixSavedIndicator"].waitForExistence(timeout: 10))
+        // Clearing the entire matrix intentionally removes the saved caption.
+        let cleared = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: app.staticTexts["completion.moodMatrixSavedIndicator"]
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 10), .completed)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "965-mood-grid-\(Int(window.width))pt"
         screenshot.lifetime = .keepAlways
