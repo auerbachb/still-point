@@ -106,6 +106,7 @@ resolve_test_target() {
       echo "StillPointAppUITests/StillPointAppUITests/testIntentionsCreateSelectNoteAndBegin"
       echo "StillPointAppUITests/StillPointAppUITests/testIntentionsFailedNoteCanBeginWithoutSaving"
       echo "StillPointAppUITests/StillPointAppUITests/testHistoryAndSettingsNavigationSmoke"
+      echo "StillPointAppUITests/StillPointAppUITests/testTimerModeSettingsPersistAndSessionSwitchKeepsTime"
       echo "StillPointAppUITests/StillPointAppUITests/testJournalAndBoardTabsReachable"
       echo "StillPointAppUITests/StillPointAppUITests/testJournalReflectionRequiresConsentAndClearsOnClose"
       echo "StillPointAppUITests/StillPointAppUITests/testJournalReflectionFailureRetainsSelectionAndRequiresFreshConsent"

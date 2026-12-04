@@ -134,3 +134,9 @@ The iOS CI workflow (`.github/workflows/ios-shared-tests.yml`) runs the real
 `ios/StillPointModels/`, or that workflow. A PR that changes only files in this
 directory gets the no-op pass, so run `swift test` in `ios/StillPointShared`
 locally (see `ios/SWIFT_PACKAGES.md`) before pushing a fixture change.
+
+`timerDisplayModes.json` records the supported mode IDs and context fallbacks for
+web `timerDisplayMode.ts` and Swift `TimerDisplayMode`. Unknown records remain
+stored until an explicit user choice; no backend or account synchronization is
+involved. Legacy numeric visibility was web-only, so its extra migration cases
+are tested in Vitest; both clients preserve their existing carrier/grid choices.

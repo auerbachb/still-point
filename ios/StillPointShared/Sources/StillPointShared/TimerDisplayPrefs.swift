@@ -37,5 +37,6 @@ public enum TimerDisplayPrefs {
     public static func resetPersistedPrefs() {
         UserDefaults.standard.removeObject(forKey: sandAnimationKey)
         UserDefaults.standard.removeObject(forKey: sceneKey)
+        TimerDisplayModePrefs.reset()
     }
 }

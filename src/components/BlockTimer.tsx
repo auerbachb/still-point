@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { MindStateBar } from "./MindStateBar";
 import type { SoundPrefs } from "@/lib/audio";
 import { buildBlocks, countdownSeconds, usesMinuteBlocks, type BlockDef } from "@/lib/blockTimerGrid";
@@ -9,7 +9,8 @@ import { resolveSessionComponentVisibility } from "@/lib/sessionComponentVisibil
 import { useElapsedClock, type SyncClock } from "@/lib/useElapsedClock";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useSessionCues } from "@/lib/useSessionCues";
-import { SandCarrier } from "./SandCarrier";
+import { loadTimerDisplayMode, saveTimerDisplayMode, resolvedTimerDisplayMode, TIMER_DISPLAY_MODES, type TimerDisplayMode } from "@/lib/timerDisplayMode";
+import { AmbientFill, SandCarrier } from "./SandCarrier";
 
 type BlockTimerProps = {
   totalSeconds: number;
@@ -64,15 +65,20 @@ export function BlockTimer({
   minimal = false,
 }: BlockTimerProps) {
   const isMobile = useIsMobile();
-  const [showTimer, setShowTimer] = useState(() => loadDisplayPrefs().showTimer);
+  const [displayMode, setDisplayMode] = useState(loadTimerDisplayMode);
+  const chooseMode = (mode: TimerDisplayMode) => { setDisplayMode(mode); saveTimerDisplayMode(mode); };
+  const mode = resolvedTimerDisplayMode(displayMode, minimal, syncClock !== undefined || controlledElapsed !== undefined);
+  const showTimer = mode !== "blocks";
   const [sandScene, setSandScene] = useState(() => loadDisplayPrefs().sandScene);
-  const [sandMode, setSandMode] = useState(() => loadDisplayPrefs().sandAnimation);
+  const sandMode = displayMode === "carrier";
   // #75: optional components follow the saved toggles; minimal view hides them all.
   const [sessionPrefs] = useState(loadDisplayPrefs);
   const visible = resolveSessionComponentVisibility(sessionPrefs, minimal);
   // #662: the sand animation is a solo-sit option; buddy sits (server-synced clocks) keep digits.
-  const sandAvailable = !minimal && syncClock === undefined && controlledElapsed === undefined;
-  const sandVisible = sandAvailable && sandMode;
+  const soloDisplayAvailable = !minimal && syncClock === undefined && controlledElapsed === undefined;
+  if (soloDisplayAvailable && mode !== "carrier" && mode !== "ambient-fill") visible.blockGrid = mode !== "number";
+  const sandVisible = soloDisplayAvailable && sandMode;
+  const visualVisible = soloDisplayAvailable && (mode === "carrier" || mode === "ambient-fill");
   const blockSize = isMobile ? 56 : 75;
   const blockLabelSize = isMobile ? 13 : 17;
   const blockGap = 11;
@@ -93,10 +99,7 @@ export function BlockTimer({
     cues,
   });
 
-  useEffect(() => {
-    // Read-modify-write so the #75 component toggles saved from Settings survive.
-    saveDisplayPrefs({ ...loadDisplayPrefs(), showTimer, sandAnimation: sandMode, sandScene });
-  }, [showTimer, sandMode, sandScene]);
+
 
   const useMinuteBlocks = usesMinuteBlocks(totalSeconds);
   const blocks = buildBlocks(totalSeconds);
@@ -106,6 +109,7 @@ export function BlockTimer({
   const shownSeconds = countdownSeconds(elapsed, totalSeconds);
   const minutes = Math.floor(shownSeconds / 60);
   const seconds = shownSeconds % 60;
+  const remainingLabel = `${minutes} ${minutes === 1 ? "minute" : "minutes"} ${seconds} ${seconds === 1 ? "second" : "seconds"} remaining`;
 
   const renderBlock = (block: BlockDef) => {
     const blockEnd = block.startTime + block.duration;
@@ -184,10 +188,11 @@ export function BlockTimer({
           alignItems: "center",
         }}
       >
-        {sandVisible ? (
+        {visualVisible ? (
           // #662: the inset keeps the carrier and piles clear of the side "sand" toggle.
-          <div data-session-timer-sand style={{ width: "100%", position: "relative", paddingInline: "72px" }}>
-            <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} scene={sandScene} />
+          <div data-session-timer-sand={sandVisible ? true : undefined} data-session-timer-visual style={{ width: "100%", position: "relative", paddingInline: "72px" }}>
+            {mode === "ambient-fill" ? <AmbientFill elapsed={elapsed} totalSeconds={totalSeconds} />
+              : <SandCarrier elapsed={elapsed} totalSeconds={totalSeconds} scene={sandScene} />}
             <span
               style={{
                 position: "absolute",
@@ -201,17 +206,24 @@ export function BlockTimer({
                 border: 0,
               }}
             >
-              {minutes} minutes {seconds} seconds remaining
+              {remainingLabel}
             </span>
           </div>
         ) : (
+        <>
+        {mode === "blocks" && <div style={{ minHeight: 44, display: "flex", alignItems: "center", color: "var(--fg-2)", fontSize: 14 }}>
+          <span aria-hidden="true">Session progress</span>
+          <span data-session-timer-accessible style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}>
+            {remainingLabel}
+          </span>
+        </div>}
         <div
           data-session-timer-digits
           aria-hidden={!digitsVisible}
           style={{
             fontFamily: "var(--font-mono)",
             // Reserve the starting minute count's width so digits stay the same size as time elapses.
-            fontSize: minimal
+            fontSize: mode === "blocks" ? "1px" : minimal
               ? `min(${150 / (String(Math.floor(totalSeconds / 60)).length + 3)}cqw, 45svh)`
               : isMobile ? "min(72px, 19vw)" : "min(120px, 18vw)",
             fontWeight: minimal ? 700 : 200,
@@ -220,19 +232,20 @@ export function BlockTimer({
             textShadow: elapsed >= totalSeconds ? "0 0 40px var(--accent-green-glow)" : "none",
             transition: "color 0.8s, text-shadow 0.8s, opacity 0.25s ease",
             opacity: digitsVisible ? 1 : 0,
-            minHeight: "1em",
+            minHeight: mode === "blocks" ? 0 : "1em",
             userSelect: "none",
           }}
         >
           {minutes}:{seconds.toString().padStart(2, "0")}
         </div>
+        </>
         )}
-        {!minimal && !sandVisible && (
+        {soloDisplayAvailable && !visualVisible && (
         <button
           type="button"
           aria-pressed={showTimer}
           aria-label={showTimer ? "Hide numerical timer" : "Show numerical timer"}
-          onClick={() => setShowTimer(prev => !prev)}
+          onClick={() => chooseMode(showTimer ? "blocks" : (visible.blockGrid ? "number-blocks" : "number"))}
           style={{
             position: "absolute",
             right: 0,
@@ -257,18 +270,17 @@ export function BlockTimer({
           {showTimer ? "hide" : "show"}
         </button>
         )}
-        {sandAvailable && (
+        {soloDisplayAvailable && (
         <button
           type="button"
-          aria-pressed={sandMode}
-          aria-label={sandMode ? "Show numerical timer" : "Show sand animation"}
+          aria-pressed={visualVisible}
+          aria-label={visualVisible ? "Show numerical timer" : "Show sand animation"}
           onClick={() => {
-            if (sandMode) {
+            if (visualVisible) {
               // Returning to digits always shows them, even if they were hidden before the sand view.
-              setShowTimer(true);
-              setSandMode(false);
+              chooseMode(sessionPrefs.showBlockGrid ? "number-blocks" : "number");
             } else {
-              setSandMode(true);
+              chooseMode("carrier");
             }
           }}
           style={{
@@ -289,19 +301,35 @@ export function BlockTimer({
             minHeight: "44px",
             minWidth: "44px",
             transition: "opacity 0.2s, border-color 0.2s, color 0.2s",
-            opacity: sandMode ? 0.9 : 1,
+            opacity: visualVisible ? 0.9 : 1,
           }}
         >
-          {sandMode ? "digits" : "sand"}
+          {visualVisible ? "digits" : "sand"}
         </button>
         )}
       </div>
 
+      {soloDisplayAvailable && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
+          Timer display
+          <select aria-label="Timer display" value={displayMode} onChange={event => chooseMode(event.target.value as TimerDisplayMode)}
+            style={{ minHeight: 44, padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border-2)", background: "var(--surface-1)", color: "var(--fg)" }}>
+            {TIMER_DISPLAY_MODES.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select>
+        </label>
+      )}
+      {!minimal && mode !== displayMode && (
+        <p style={{ color: "var(--fg-3)", fontSize: 13 }}>Buddy sits keep their numeric timer; your solo display choice is saved.</p>
+      )}
       {sandVisible && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--fg-2)", fontSize: 14 }}>
           Timer scene
           <select aria-label="Timer scene" value={sandScene}
-            onChange={event => setSandScene(event.target.value === "toad" ? "toad" : "sand")}
+            onChange={event => {
+              const scene = event.target.value === "toad" ? "toad" : "sand";
+              setSandScene(scene);
+              saveDisplayPrefs({ ...loadDisplayPrefs(), sandScene: scene });
+            }}
             style={{ minHeight: 44, padding: "8px 12px", borderRadius: 8, border: "1px solid var(--border-2)", background: "var(--surface-1)", color: "var(--fg)" }}>
             <option value="sand">Sand carrier</option>
             <option value="toad">Toad and rocks</option>

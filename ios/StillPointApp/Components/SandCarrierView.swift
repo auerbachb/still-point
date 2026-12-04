@@ -141,3 +141,25 @@ struct SandCarrierView: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Stationary geometry, no implicit animation or independent update source.
+struct AmbientFillView: View {
+    let elapsed: Double
+    let totalSeconds: Double
+    var body: some View {
+        let fraction = CGFloat(TimerDisplayProgress.fillFraction(elapsed: elapsed, total: totalSeconds))
+        Canvas { context, size in
+            let scale = size.width / 120
+            let circle = Path(ellipseIn: CGRect(x: 14 * scale, y: 14 * scale, width: 92 * scale, height: 92 * scale))
+            var fill = context
+            fill.clip(to: circle)
+            fill.fill(Path(CGRect(x: 14 * scale, y: (106 - 92 * fraction) * scale,
+                                  width: 92 * scale, height: 92 * fraction * scale)), with: .color(SPColor.green))
+            context.stroke(circle, with: .color(SPColor.fg3), lineWidth: 2 * scale)
+        }
+        .frame(maxWidth: 160)
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
+    }
+}
