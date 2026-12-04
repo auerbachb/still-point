@@ -608,9 +608,14 @@ struct SessionView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .opacity(sandShown ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            // A fully transparent Text can disappear from the accessibility tree.
+            // Represent both visual modes with the same explicit time element.
+            .accessibilityRepresentation {
+                Text(vm.timeString)
                     .accessibilityIdentifier("session.timerLabel")
                     .accessibilityLabel("Time remaining \(vm.timeString)")
-                    // Visibility state for UI tests: "sand" hides the digits.
                     .accessibilityValue(sandShown ? "sand" : "digits")
             }
 
