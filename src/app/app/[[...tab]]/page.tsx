@@ -308,6 +308,16 @@ export default function StillPoint() {
     const params = new URLSearchParams(window.location.search);
     const raw = params.get("buddy")?.trim();
     if (!raw) return;
+    // The sit deep-link effect above has scheduled its overlay for the next
+    // render. Do not navigate away before that overlay can hold the invite.
+    const pendingSit = params.get("session");
+    if (pendingSit === "quick" || pendingSit === "standard") return;
+    // Changing catch-all route segments remounts this page. Join on the Buddy
+    // route so the accepted room ID survives consuming the query parameter.
+    if (rawTab !== "buddy") {
+      router.replace(pathKeepingBuddyInvite(pathForTab("buddy"), window.location.search));
+      return;
+    }
 
     buddyInviteInFlight.current = true;
     let cancelled = false;
