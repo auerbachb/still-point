@@ -634,6 +634,19 @@ final class StillPointAppUITests: XCTestCase {
         // Full view with sand on: the digits are transparent, so the value says "sand".
         XCTAssertEqual(timerLabel.value as? String, "sand")
 
+        let scenePicker = app.buttons["session.sandScene"]
+        XCTAssertTrue(scenePicker.waitForExistence(timeout: 5))
+        scenePicker.tap()
+        let toadChoice = app.buttons["Toad and rocks"]
+        XCTAssertTrue(toadChoice.waitForExistence(timeout: 5))
+        toadChoice.tap()
+        XCTAssertEqual(scenePicker.value as? String, "Toad and rocks")
+        XCTAssertTrue(timerLabel.label.localizedCaseInsensitiveContains("time remaining"))
+        let sceneScreenshot = XCTAttachment(screenshot: app.screenshot())
+        sceneScreenshot.name = "toad-and-rocks-timer"
+        sceneScreenshot.lifetime = .keepAlways
+        add(sceneScreenshot)
+
         let minimalToggle = app.buttons["session.minimalViewToggle"]
         XCTAssertTrue(minimalToggle.waitForExistence(timeout: 8))
         minimalToggle.tap()

@@ -21,6 +21,7 @@ struct SessionView: View {
     @State private var minimalView: Bool
     /// #1190: opt-in sand-carrier display for the full solo view, seeded from the
     /// persisted preference at init and written back when the toggle is tapped.
+    @State private var sandScene = TimerDisplayPrefs.scene
     @State private var sandAnimation: Bool
     /// #1203: measured height of the tracking bar and control panel. The estimate
     /// holds the first frame so the timer does not draw under the pills.
@@ -593,7 +594,7 @@ struct SessionView: View {
             // label still answer VoiceOver and UI tests.
             ZStack {
                 if sandShown {
-                    SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds))
+                    SandCarrierView(elapsed: vm.elapsed, totalSeconds: Double(vm.totalSeconds), scene: sandScene)
                 }
                 Text(vm.timeString)
                     .font(minimalView
@@ -607,9 +608,14 @@ struct SessionView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .opacity(sandShown ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            // A fully transparent Text can disappear from the accessibility tree.
+            // Represent both visual modes with the same explicit time element.
+            .accessibilityRepresentation {
+                Text(vm.timeString)
                     .accessibilityIdentifier("session.timerLabel")
                     .accessibilityLabel("Time remaining \(vm.timeString)")
-                    // Visibility state for UI tests: "sand" hides the digits.
                     .accessibilityValue(sandShown ? "sand" : "digits")
             }
 
@@ -620,6 +626,17 @@ struct SessionView: View {
                 Spacer(minLength: 0)
             } else {
                 sandToggleButton
+                if sandShown {
+                    Picker("Timer scene", selection: $sandScene) {
+                        Text("Sand carrier").tag(TimerDisplayPrefs.Scene.sand)
+                        Text("Toad and rocks").tag(TimerDisplayPrefs.Scene.toad)
+                    }
+                    .pickerStyle(.menu)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("session.sandScene")
+                    .accessibilityValue(sandScene == .toad ? "Toad and rocks" : "Sand carrier")
+                    .onChange(of: sandScene) { _, value in TimerDisplayPrefs.setScene(value) }
+                }
 
                 // #75: each optional component is dropped from the tree when hidden,
                 // so the remaining ones reflow without empty gaps.

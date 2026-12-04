@@ -98,6 +98,28 @@ describe("BlockTimer rendering", () => {
     expect(JSON.parse(localStorage.getItem("stillpoint_display_prefs") ?? "{}")).toMatchObject({ showTimer: true, sandAnimation: false });
   });
 
+  it("changes the scene without changing the clock and restores the saved choice", async () => {
+    localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ sandAnimation: true, sandScene: "toad" }));
+    const { container } = await mount({ totalSeconds: 130, isActive: false });
+    expect(container.querySelector("[data-timer-scene]")?.getAttribute("data-timer-scene")).toBe("toad");
+    const picker = container.querySelector('select[aria-label="Timer scene"]') as HTMLSelectElement;
+    await act(async () => {
+      picker.value = "sand";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector("[data-timer-scene]")?.getAttribute("data-timer-scene")).toBe("sand");
+    expect(container.querySelector("[data-session-timer-sand]")?.textContent).toContain("2 minutes 10 seconds remaining");
+    expect(JSON.parse(localStorage.getItem("stillpoint_display_prefs") ?? "{}").sandScene).toBe("sand");
+  });
+
+  it("keeps server-synced buddy timers numeric despite a saved toad choice", async () => {
+    localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ sandAnimation: true, sandScene: "toad" }));
+    const { container } = await mount({ totalSeconds: 130, isActive: false, controlledElapsed: 10 });
+    expect(digits(container).textContent).toBe("2:00");
+    expect(container.querySelector("[data-timer-scene]")).toBeNull();
+    expect(container.querySelector('select[aria-label="Timer scene"]')).toBeNull();
+  });
+
   it("renders only the digits in minimal view, even with the digits hidden", async () => {
     localStorage.setItem("stillpoint_display_prefs", JSON.stringify({ showTimer: false }));
     const { container } = await mount({ totalSeconds: 130, isActive: false, minimal: true });

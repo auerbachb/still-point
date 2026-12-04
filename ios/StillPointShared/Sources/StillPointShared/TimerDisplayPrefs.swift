@@ -22,8 +22,20 @@ public enum TimerDisplayPrefs {
         UserDefaults.standard.set(enabled, forKey: sandAnimationKey)
     }
 
+    public enum Scene: String, CaseIterable, Sendable {
+        case sand, toad
+    }
+    public static let sceneKey = "sp_sandScene"
+    public static var scene: Scene {
+        Scene(rawValue: UserDefaults.standard.string(forKey: sceneKey) ?? "") ?? .sand
+    }
+    public static func setScene(_ scene: Scene) {
+        UserDefaults.standard.set(scene.rawValue, forKey: sceneKey)
+    }
+
     /// Wipes the persisted timer display preferences. Used by tests and UI-test reset paths.
     public static func resetPersistedPrefs() {
         UserDefaults.standard.removeObject(forKey: sandAnimationKey)
+        UserDefaults.standard.removeObject(forKey: sceneKey)
     }
 }
