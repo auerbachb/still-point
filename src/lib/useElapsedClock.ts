@@ -82,7 +82,9 @@ export function useElapsedClock({
       cues.reset();
       pausedElapsedRef.current = 0;
       startTimeRef.current = null;
-      setElapsed(0);
+      // #1278: the completed sit stays mounted but inactive while saving.
+      // Reset the display only when a fresh clock actually starts.
+      if (isActive) setElapsed(0);
     }
 
     if (isActive) {

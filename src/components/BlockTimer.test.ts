@@ -103,7 +103,10 @@ describe("BlockTimer local clock", () => {
     await advance(6_000);
     expect(elapsed.at(-1)).toBe(5);
     await view.rerender({ isActive: false });
+    // #1278: the completed clock stays mounted while the save is pending.
+    expect(elapsed.at(-1)).toBe(5);
     await view.rerender({ isActive: true });
+    expect(elapsed.at(-1)).toBe(0);
     await advance(6_000);
 
     // #844: the restart is a fresh sit, so its second 0 ticks as the first
@@ -118,7 +121,6 @@ describe("BlockTimer local clock", () => {
       "11.00 completion",
       "11.00 complete",
     ]);
-    expect(elapsed).toContain(0);
   });
 
   it("keeps a silent sit silent and still completes it", async () => {
