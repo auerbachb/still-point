@@ -431,10 +431,11 @@ struct SessionView: View {
                 vm.userInteracted()
                 showingSoundSettings = true
             } label: {
-                optionLabel("Sound & vibration", value: cue)
+                optionLabel("Sound & vibration", value: cue + " · Screen lock")
             }
             .accessibilityLabel("Sound & vibration")
             .accessibilityValue(cue)
+            .accessibilityHint("Choose cues, screen lock and Focus options")
             .accessibilityIdentifier("session.soundSettings")
         }
         .buttonStyle(.plain)
@@ -482,6 +483,9 @@ struct SessionView: View {
                             endToggle
                         }
                     }
+                    Divider()
+                    SessionLockOptions(appVM: appVM, mode: CueModeLogic.mode(of: vm.soundPrefs), scope: "session")
+                    SessionFocusGuide()
                 }
                 .frame(maxWidth: .infinity)
                 .padding(SPSpacing.s3)
@@ -496,7 +500,7 @@ struct SessionView: View {
                 }
             }
         }
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 

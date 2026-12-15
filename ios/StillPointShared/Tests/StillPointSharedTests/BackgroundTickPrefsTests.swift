@@ -34,4 +34,16 @@ import Testing
     @Test func testDoesNotPauseOnBackgroundWhenEnabled() {
         #expect(!BackgroundTickPrefs.shouldPauseEngineOnBackground(keepTickingWhileLocked: true))
     }
+
+    @Test(arguments: [true, false])
+    func backgroundPlaybackFollowsTheLatestChoice(keepPlaying: Bool) {
+        var policy = BackgroundCuePolicy()
+        #expect(policy.permitsPlayback)
+        policy.enterBackground(keepTickingWhileLocked: keepPlaying)
+        #expect(policy.permitsPlayback == keepPlaying)
+        policy.enterForeground()
+        #expect(policy.permitsPlayback)
+        policy.enterBackground(keepTickingWhileLocked: !keepPlaying)
+        #expect(policy.permitsPlayback != keepPlaying)
+    }
 }

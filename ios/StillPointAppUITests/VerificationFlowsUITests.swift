@@ -825,4 +825,58 @@ extension StillPointAppUITests {
         XCTAssertEqual(end.value as? String, saved)
         XCTAssertFalse(indication.exists)
     }
+
+    /// #1297 / #1298. Covers choices and warnings, never device delivery.
+    @MainActor
+    func testSessionLockChoicesPersistAndExplainHapticAndFocus() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600)
+        app.launch()
+        waitForRoot("home", in: app, failureMessage: "Expected Home")
+        let setup = app.buttons["home.timerSetupButton"]
+        XCTAssertTrue(setup.waitForExistence(timeout: 8))
+        scrollElementAboveTabBar(setup, in: app)
+        tapByStableCenter(setup, in: app)
+        let awake = app.switches["home.keepScreenAwakeDuringSessionToggle"]
+        let audio = app.switches["home.keepTickingWhileLockedToggle"]
+        XCTAssertTrue(awake.waitForExistence(timeout: 8))
+        XCTAssertTrue(isOn(awake))
+        XCTAssertFalse(isOn(audio))
+        tapSwitch(awake, in: app)
+        waitForAccessibilityValue(awake, "0", timeout: 5)
+        tapSwitch(audio, in: app)
+        waitForAccessibilityValue(audio, "1", timeout: 5)
+
+        app.buttons["Haptic"].firstMatch.tap()
+        XCTAssertFalse(audio.exists)
+        let warning = app.staticTexts["home.lockExplanation"]
+        XCTAssertTrue(warning.label.contains("suspend vibrations"))
+        let focus = app.descendants(matching: .any)["session.focusGuide"].firstMatch
+        XCTAssertTrue(focus.waitForExistence(timeout: 5))
+        focus.tap()
+        let guidance = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Emergency Bypass")).firstMatch
+        XCTAssertTrue(guidance.waitForExistence(timeout: 5))
+        attachScreenshot("session-focus-guide", of: app)
+
+        app.buttons["home.timerSetupDone"].tap()
+        let begin = app.buttons["home.beginButton"]
+        scrollIntoMiddleBand(begin, in: app)
+        tap(begin, thenWaitForRoot: "session", in: app)
+        let settings = app.buttons["session.soundSettings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        XCTAssertEqual(settings.value as? String, "Haptic")
+        settings.tap()
+        XCTAssertTrue(app.staticTexts["session.endVibration"].waitForExistence(timeout: 5))
+        XCTAssertFalse(isOn(app.switches["session.keepScreenAwakeDuringSessionToggle"]))
+        let lockedAudio = app.switches["session.keepTickingWhileLockedToggle"]
+        XCTAssertFalse(lockedAudio.exists)
+        app.buttons["Voice"].firstMatch.tap()
+        XCTAssertTrue(lockedAudio.waitForExistence(timeout: 5))
+        XCTAssertTrue(isOn(lockedAudio))
+        XCTAssertTrue(app.staticTexts["session.lockExplanation"].label.contains("final minute"))
+        tapSwitch(lockedAudio, in: app)
+        waitForAccessibilityValue(lockedAudio, "0", timeout: 5)
+        app.buttons["Tick"].firstMatch.tap()
+        XCTAssertFalse(isOn(lockedAudio))
+        attachScreenshot("locked-timer-cues", of: app)
+    }
 }

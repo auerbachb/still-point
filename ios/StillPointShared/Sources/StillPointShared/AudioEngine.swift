@@ -56,6 +56,7 @@ public final class AudioEngine: @unchecked Sendable {
     private let notificationCenter = NotificationCenter.default
     private var observerTokens: [NSObjectProtocol] = []
     private var wasRunningBeforeInterruption = false
+    private var backgroundCues = BackgroundCuePolicy()
     /// Set to true while AmbientSoundManager's capture engine is running so
     /// configureAudioSession() switches to .playAndRecord instead of .playback.
     private var isAmbientCaptureActive = false
@@ -369,7 +370,7 @@ public final class AudioEngine: @unchecked Sendable {
     }
 
     private func _playVoiceCountdown(seconds: Int) {
-        guard seconds >= 1 && seconds <= 60 else { return }
+        guard backgroundCues.permitsPlayback, seconds >= 1 && seconds <= 60 else { return }
 
         voicePlaybackEpoch += 1
         let epoch = voicePlaybackEpoch
@@ -803,12 +804,15 @@ public final class AudioEngine: @unchecked Sendable {
 
     private func handleDidEnterBackground() {
         serialQueue.async { [weak self] in
-            guard let self, self.engine.isRunning else { return }
-            // #722: read fresh so a Settings change applies to a sit already running.
-            guard BackgroundTickPrefs.shouldPauseEngineOnBackground(
+            guard let self else { return }
+            self.backgroundCues.enterBackground(
                 keepTickingWhileLocked: BackgroundTickPrefs.keepTickingWhileLocked()
-            ) else { return }
-            self.engine.pause()
+            )
+            guard !self.backgroundCues.permitsPlayback else { return }
+            // Invalidate outstanding decodes too. An in-flight word must not
+            // start on return or restart the engine while the screen is off.
+            self._cancelVoiceCountdownPlayback()
+            if self.engine.isRunning { self.engine.pause() }
         }
     }
 
@@ -817,6 +821,7 @@ public final class AudioEngine: @unchecked Sendable {
         // and resumeAfterInterruptionIfNeeded() comments. The next playSynthesized
         // call will start the engine safely. Issue #262.
         serialQueue.async { [weak self] in
+            self?.backgroundCues.enterForeground()
             self?.configureAudioSession()
         }
     }
@@ -826,6 +831,7 @@ public final class AudioEngine: @unchecked Sendable {
         requestedAt: UInt64,
         generator: @escaping (_ phase: Double, _ sampleRate: Double) -> Float
     ) {
+        guard backgroundCues.permitsPlayback else { return }
         // #768: hold the cue while the media server is down. The reset handler
         // clears the flag and rebuilds; a rebuild from this call would not.
         guard AudioRecoveryLogic.shouldPlayCue(mediaServicesLost: mediaServicesAreUnavailable()) else { return }

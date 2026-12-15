@@ -77,4 +77,28 @@ struct SessionTickLogicVoiceCountdownTests: SessionTickLogicTestSupport {
         #expect(outcome.effects.playTick)
         #expect(outcome.effects.playChime)
     }
+
+    /// #1297: muting playback while locked does not stop the session clock,
+    /// rewind the bell cursor or queue up numbers to speak on unlock.
+    @Test(arguments: [true, false])
+    func lockPolicyDoesNotChangeTheCountdown(keepPlaying: Bool) {
+        let voice = prefs(chime: true, completion: true, voice: true)
+        var lock = BackgroundCuePolicy()
+        lock.enterBackground(keepTickingWhileLocked: keepPlaying)
+        let minute = advance(60.02, total: 180, prefs: voice)
+        #expect((minute.effects.playChime && lock.permitsPlayback) == keepPlaying)
+        let number = advance(121.01, total: 180, prefs: voice, cursor: minute.cursor)
+        #expect(!number.effects.playChime)
+        #expect(number.effects.voiceCountdownSecond == 59)
+        #expect(lock.permitsPlayback == keepPlaying)
+
+        lock.enterForeground()
+        let same = advance(121.08, total: 180, prefs: voice, cursor: number.cursor)
+        #expect(same.effects.voiceCountdownSecond == nil)
+        #expect(!same.effects.playChime)
+        let next = advance(122.02, total: 180, prefs: voice, cursor: same.cursor)
+        #expect(lock.permitsPlayback)
+        #expect(next.effects.voiceCountdownSecond == 58)
+        #expect(!next.effects.playChime)
+    }
 }

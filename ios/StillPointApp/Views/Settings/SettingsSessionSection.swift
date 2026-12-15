@@ -27,10 +27,6 @@ struct SettingsSessionSection: View {
     @Binding var ambientSoundEnabled: Bool
     @Binding var isUpdatingAmbientSound: Bool
 
-    /// #722: device-local, so it binds to UserDefaults directly rather than the account.
-    /// `@AppStorage` observes the store, so every iPad window's switch re-renders from
-    /// the one value and the engine reads the same key via `BackgroundTickPrefs`.
-    @AppStorage(BackgroundTickPrefs.keepTickingWhileLockedKey) private var keepTickingWhileLocked = false
     @State private var showAttentionUnsupportedAlert = false
     @State private var showAttentionPermissionDeniedAlert = false
     @State private var showAmbientSoundPermissionDeniedAlert = false
@@ -69,31 +65,7 @@ struct SettingsSessionSection: View {
                 }
             }
 
-            Toggle(isOn: Bindable(appVM).keepScreenAwakeDuringSession) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep screen on during session")
-                        .font(SPFont.mono(13))
-                        .foregroundStyle(Color(SPColor.fg))
-                    Text("On by default: prevents auto-lock while a sit timer is running. Turn it off to let the screen sleep as usual.")
-                        .font(SPFont.serif(13, weight: .light))
-                        .foregroundStyle(Color(SPColor.fg4))
-                }
-            }
-            .tint(SPColor.green)
-            .accessibilityIdentifier("settings.keepScreenAwakeDuringSessionToggle")
-
-            Toggle(isOn: $keepTickingWhileLocked) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep sounds playing when locked")
-                        .font(SPFont.mono(13))
-                        .foregroundStyle(Color(SPColor.fg))
-                    Text("Off by default: sounds pause when the screen locks. Turn on to keep the tick, chimes and completion sound going with the screen off.")
-                        .font(SPFont.serif(13, weight: .light))
-                        .foregroundStyle(Color(SPColor.fg4))
-                }
-            }
-            .tint(SPColor.green)
-            .accessibilityIdentifier("settings.keepTickingWhileLockedToggle")
+            SessionLockOptions(appVM: appVM, mode: nil, scope: "settings")
 
             Toggle(isOn: $sessionIntroEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -267,5 +239,51 @@ struct SettingsSessionSection: View {
     /// exactly when this leaves it alone.
     private func denial(promptedAt: Int) -> SettingsControlSave.Denial {
         SettingsControlSave.denial(promptedAt: promptedAt, answeredAt: appVM.identityGeneration)
+    }
+}
+
+/// #1297: one pair of device-local switches across Settings, Home and the
+/// running timer. Changing either never changes the cue or starts playback.
+struct SessionLockOptions: View {
+    let appVM: AppViewModel
+    let mode: CueMode?
+    let scope: String
+
+    @AppStorage(BackgroundTickPrefs.keepTickingWhileLockedKey)
+    private var lockedAudio = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SPSpacing.s2) {
+            Toggle("Keep screen on during session", isOn: Bindable(appVM).keepScreenAwakeDuringSession)
+                .accessibilityIdentifier(scope + ".keepScreenAwakeDuringSessionToggle")
+            Text(appVM.keepScreenAwakeDuringSession
+                 ? "The screen stays awake during a running sit. Press the side button to lock manually."
+                 : "The screen can sleep on your usual Auto-Lock schedule. You can also press the side button.")
+                .font(.subheadline)
+                .foregroundStyle(SPColor.fg2)
+
+            if mode != .haptic {
+                Toggle("Keep sounds playing when locked", isOn: $lockedAudio)
+                    .accessibilityIdentifier(scope + ".keepTickingWhileLockedToggle")
+            }
+            Text(lockExplanation)
+                .font(.subheadline)
+                .foregroundStyle(SPColor.fg2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(scope + ".lockExplanation")
+        }
+        .tint(SPColor.green)
+    }
+
+    private var lockExplanation: String {
+        if mode == .haptic {
+            return "Haptic uses vibration only. iOS can suspend vibrations while locked, including the finish. Keep Still Point open with the screen awake for vibration, or choose Tick and enable locked sounds."
+        }
+        let cue = mode == .voice ? "Voice speaks during the final minute. " : ""
+        let sound = lockedAudio
+            ? "Still Point tries to play enabled sounds while locked. iOS may interrupt them."
+            : "Sounds pause while locked. The countdown catches up when you return."
+        let warning = mode == nil ? " Haptic vibrations can stop while locked." : ""
+        return cue + sound + warning
     }
 }

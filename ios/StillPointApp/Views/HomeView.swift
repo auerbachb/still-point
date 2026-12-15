@@ -5,6 +5,7 @@ struct HomeView: View {
     let appVM: AppViewModel
 
     @State private var showIntentions = false
+    @State private var showTimerSetup = false
     @State private var activeIntention: IntentionDTO?
     @State private var intentionOwner: String?
     @State private var intentionGeneration: Int?
@@ -111,6 +112,9 @@ struct HomeView: View {
         .task(id: appVM.authGeneration) { await loadActiveIntention() }
         .sheet(isPresented: $showIntentions, onDismiss: { Task { await loadActiveIntention() } }) {
             IntentionsView(appVM: appVM).id(appVM.authGeneration)
+        }
+        .sheet(isPresented: $showTimerSetup) {
+            TimerSetupSheet(appVM: appVM)
         }
         .sheet(isPresented: $showAppGateOnboarding) {
             AppGateOnboardingSheet(appVM: appVM, isPresented: $showAppGateOnboarding)
@@ -220,6 +224,14 @@ struct HomeView: View {
                 .accessibilityIdentifier("home.beginButton")
                 .accessibilityLabel("Start session")
             }
+
+            Button { showTimerSetup = true } label: {
+                Label("Screen lock & Focus", systemImage: "lock")
+                    .font(.subheadline)
+                    .foregroundStyle(SPColor.fg2)
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("home.timerSetupButton")
 
             Button {
                 withAnimation {
@@ -596,5 +608,44 @@ private extension View {
         return background(SPColor.surface1)
             .clipShape(shape)
             .overlay(shape.stroke(SPColor.border1))
+    }
+}
+
+/// Configure the next solo sit without starting its clock. Read preferences
+/// each time the sheet appears, including changes made in the previous sit.
+private struct TimerSetupSheet: View {
+    let appVM: AppViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var mode = CueModeLogic.mode(of: AudioEngine.loadPrefs())
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: SPSpacing.s3) {
+                    Picker("Timer cue", selection: $mode) {
+                        ForEach(CueMode.allCases, id: \.self) { cue in
+                            Text(cue.rawValue.capitalized).tag(cue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("home.timerCue")
+                    .onChange(of: mode) { _, next in
+                        AudioEngine.savePrefs(CueModeLogic.applying(next, to: AudioEngine.loadPrefs()))
+                    }
+                    SessionLockOptions(appVM: appVM, mode: mode, scope: "home")
+                    Divider()
+                    SessionFocusGuide()
+                }
+                .padding(SPSpacing.s3)
+            }
+            .background(SPColor.bg)
+            .navigationTitle("Screen lock & Focus")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.accessibilityIdentifier("home.timerSetupDone")
+                }
+            }
+        }
     }
 }

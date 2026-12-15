@@ -28,3 +28,21 @@ public enum BackgroundTickPrefs {
         !keepTickingWhileLocked
     }
 }
+
+/// #1297: serial-queue state independent of AVAudioEngine.isRunning. A paused
+/// or rebuilt engine may otherwise start again on the very next timer tick.
+public struct BackgroundCuePolicy: Sendable {
+    public private(set) var permitsPlayback = true
+
+    public init() {}
+
+    public mutating func enterBackground(keepTickingWhileLocked: Bool) {
+        permitsPlayback = !BackgroundTickPrefs.shouldPauseEngineOnBackground(
+            keepTickingWhileLocked: keepTickingWhileLocked
+        )
+    }
+
+    public mutating func enterForeground() {
+        permitsPlayback = true
+    }
+}

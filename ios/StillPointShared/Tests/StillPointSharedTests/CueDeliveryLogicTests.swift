@@ -74,8 +74,8 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
     }
 
     /// The app slept through the end and the first tick back is past the
-    /// budget: the end sound is dropped, the end buzz and the completion land.
-    @Test func testALateEndSoundIsDroppedButTheSitStillEnds() {
+    /// budget. Save the sit without any late sound or vibration (#1297).
+    @Test func testLateEndCuesAreDroppedButTheSitStillEnds() {
         let outcome = advance(
             300 + CueDeliveryLogic.maxLatenessSeconds + 0.01,
             total: 300,
@@ -84,7 +84,7 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
         #expect(outcome.completedNaturally)
         #expect(outcome.elapsed == 300)
         #expect(!outcome.effects.playCompletion)
-        #expect(outcome.effects.haptic == .sessionEnd)
+        #expect(outcome.effects.haptic == nil)
 
         let tick = advance(300 + CueDeliveryLogic.maxLatenessSeconds + 0.01,
                            total: 300, prefs: prefs(tick: true, completion: true))
