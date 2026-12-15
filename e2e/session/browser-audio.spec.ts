@@ -77,9 +77,16 @@ test("#681 re-enabling tick, chime, voice and end during one sit starts each cue
   await tap(page.getByRole("button", { name: "Begin", exact: true }));
   const cue = (mode: string) => page.getByTestId("session.cueMode." + mode);
   await expect(cue("haptic")).toHaveAttribute("aria-checked", "true");
-  await tapWithControlReveal(page, cue("tick"));
-  await expect.poll(() => starts(page)).toEqual([800]);
+  // Strict Mode remounts the clock effect and seeds second zero as consumed.
+  // Advance one silent second before the switch so the next tick is due in
+  // both development and production, regardless of that initial seed.
   await jump(1);
+  await expect(page.locator("[data-session-timer-digits]")).toHaveText("2:09");
+  expect(await starts(page)).toEqual([]);
+  await tapWithControlReveal(page, cue("tick"));
+  await expect(cue("tick")).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => starts(page)).toEqual([800]);
+  await jump(2);
   await expect.poll(() => starts(page)).toEqual([800, 800]);
   for (const label of ["chime", "end"]) {
     const button = page.locator(`[data-sound-toggle="${label}"]`);
