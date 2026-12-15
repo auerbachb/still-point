@@ -46,6 +46,7 @@
 		2387CAB41D16E36550FB047A /* 41.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 112EE9026F8169958E58EA43 /* 41.mp3 */; };
 		25FBDBD24F739006CC114774 /* HapticCuePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0455EB76051867B7A859B3E /* HapticCuePlayer.swift */; };
 		28A26FD004B3D21899D12484 /* WidgetSyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9E4EF5A9F8C90CBD9D5CA5A /* WidgetSyncCoordinator.swift */; };
+		2AB3141F363567FFB69F9E8E /* EncouragementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F567F3817DD48F2951B993C /* EncouragementView.swift */; };
 		2E31C1B6A86E612EF7171348 /* ThoughtJournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44912B427658554F984CCC3A /* ThoughtJournalView.swift */; };
 		2E66D8164CD85111E583C3E8 /* StillPointAppUITests+Interaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33899D50316053D052FD9B95 /* StillPointAppUITests+Interaction.swift */; };
 		2ED5B543006723041CC28CCB /* SessionNotificationSuppressionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E33764A65F00E292996351 /* SessionNotificationSuppressionController.swift */; };
@@ -56,6 +57,7 @@
 		37C49D8DB0FBE68121D0E89A /* DeepLinkCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A06CF870C831AE727052B94 /* DeepLinkCoordinator.swift */; };
 		380184EFB74132B005AEB0B8 /* 2.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 8F148BF8102DAF3A29A0BB13 /* 2.mp3 */; };
 		385E37AEE0ECB667FAAB3D12 /* DynamicTypeScaleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25249EBDD628AA910AE01C4B /* DynamicTypeScaleStore.swift */; };
+		387091E9855F15C2B4218FDC /* EncouragementUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00B8A6A0F357683702E9212E /* EncouragementUITests.swift */; };
 		39045EBEEF3AF94277B45E02 /* SessionStateBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF304356E66657666901E4F /* SessionStateBadge.swift */; };
 		39B0A335763543857EC8F4C9 /* FocusCategoryPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A8D4465D84DC0B443F6A4B /* FocusCategoryPickerView.swift */; };
 		3AD114B1095E5A14BABFA49B /* SPCapsuleButtonStyleUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 517F0317E312BF15558ABB1F /* SPCapsuleButtonStyleUITests.swift */; };
@@ -250,6 +252,7 @@
 
 /* Begin PBXFileReference section */
 		007BDD6AAA013A4DAE0AD04B /* BuddyActiveSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuddyActiveSessionView.swift; sourceTree = "<group>"; };
+		00B8A6A0F357683702E9212E /* EncouragementUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EncouragementUITests.swift; sourceTree = "<group>"; };
 		0314201FE7CD33DBFD6843D7 /* 28.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 28.mp3; sourceTree = "<group>"; };
 		03645CA6EFC379138C3D94C4 /* SessionPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionPhotoPicker.swift; sourceTree = "<group>"; };
 		0529C848DF3CC0C22DD23CEB /* AppViewModel+PracticeDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppViewModel+PracticeDay.swift"; sourceTree = "<group>"; };
@@ -335,6 +338,7 @@
 		5EDCA61775121BD71F7655B2 /* JournalInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalInsightsView.swift; sourceTree = "<group>"; };
 		5EF4763920AEA6F4AD6FB313 /* 15.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 15.mp3; sourceTree = "<group>"; };
 		5F29C698B66040CD6AE2303C /* 23.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 23.mp3; sourceTree = "<group>"; };
+		5F567F3817DD48F2951B993C /* EncouragementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EncouragementView.swift; sourceTree = "<group>"; };
 		6290D6ED1CB92848B1ECFE90 /* 57.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 57.mp3; sourceTree = "<group>"; };
 		6445C05A2B32B7969CE2E395 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		657B14DE776B226E709E5310 /* 47.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = 47.mp3; sourceTree = "<group>"; };
@@ -493,6 +497,7 @@
 			isa = PBXGroup;
 			children = (
 				0CFC57FEDC5611C7F1AD6AFF /* DynamicTypeReflowUITests.swift */,
+				00B8A6A0F357683702E9212E /* EncouragementUITests.swift */,
 				52CAAF43E252C0E6D07E55F5 /* IntentionsUITests.swift */,
 				1205F372511C024C1E620980 /* JournalInsightsUITests.swift */,
 				75EF36DCD819BEE81EEDCD05 /* LAUNCH_ENVIRONMENT.md */,
@@ -514,6 +519,7 @@
 				A00D7B1EDF2C56A1B6EB4C28 /* AuthView.swift */,
 				4976183C8621BCA485D0B82D /* BreathCountingView.swift */,
 				7D13B1D65F99CF21AA713D32 /* CompletionView.swift */,
+				5F567F3817DD48F2951B993C /* EncouragementView.swift */,
 				D6AB58AC12FA2FC042004ACA /* FocusActivityView.swift */,
 				81A8D4465D84DC0B443F6A4B /* FocusCategoryPickerView.swift */,
 				6B821E9D171F9C1CB2FC75A1 /* FocusGameView.swift */,
@@ -1141,6 +1147,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				903053B79D55171090564EF2 /* DynamicTypeReflowUITests.swift in Sources */,
+				387091E9855F15C2B4218FDC /* EncouragementUITests.swift in Sources */,
 				0383A060BE823F2F6DE2499C /* IntentionsUITests.swift in Sources */,
 				F39BDB3533BC2050DC4B4C29 /* JournalInsightsUITests.swift in Sources */,
 				3AD114B1095E5A14BABFA49B /* SPCapsuleButtonStyleUITests.swift in Sources */,
@@ -1218,6 +1225,7 @@
 				C57D92D33ED679E23F5E2E49 /* DesignTokens.swift in Sources */,
 				5147B5721B90EB7D83D843FF /* DeviceTokenStore.swift in Sources */,
 				385E37AEE0ECB667FAAB3D12 /* DynamicTypeScaleStore.swift in Sources */,
+				2AB3141F363567FFB69F9E8E /* EncouragementView.swift in Sources */,
 				1505292FB2D8A162DD13F8CC /* FocusActivityView.swift in Sources */,
 				541E925BE3AF12CE7B18082E /* FocusActivityViewModel.swift in Sources */,
 				39B0A335763543857EC8F4C9 /* FocusCategoryPickerView.swift in Sources */,

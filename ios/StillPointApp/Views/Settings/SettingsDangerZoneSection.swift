@@ -86,7 +86,9 @@ struct SettingsDangerZoneSection: View {
         defer { isDeletingAccount = false }
 
         do {
+            let owner = appVM.currentUser?.id
             try await APIClient.shared.deleteAccount()
+            if let owner { try? await EncouragementStore.shared.clear(ownerId: owner) }
             try? await PushNotificationCoordinator.shared.unregisterCurrentDeviceToken()
             appVM.didLogout()
         } catch let error as APIError {

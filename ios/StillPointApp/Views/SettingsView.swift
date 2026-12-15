@@ -75,7 +75,10 @@ struct SettingsView: View {
                 )
 
                 // #75: device-local, so it sits outside the account-backed sections.
-                SettingsSessionScreenSection()
+                VStack(spacing: 0) {
+                    SettingsSessionScreenSection()
+                    EncouragementView(appVM: appVM, sessionClips: nil)
+                }
 
                 SettingsVisibilitySection(
                     appVM: appVM,
