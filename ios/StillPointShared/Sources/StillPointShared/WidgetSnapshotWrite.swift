@@ -31,10 +31,8 @@ extension WidgetDataStore {
         /// A newer snapshot landed during the caller's `await`; the caller's
         /// snapshot was folded onto it instead of replacing it.
         case merged
-        /// The stored snapshot was cleared while the caller was suspended — an
-        /// authoritative sign-out (`shouldClearStoredSnapshot(on:)`). Nothing was
-        /// written; a signed-out container is never re-populated from a fetch
-        /// that outlived its session.
+        /// Sign-out cleared the store or another account took its place while
+        /// this fetch was suspended. Its result no longer belongs here.
         case superseded
         /// The write itself failed (no shared container, or encoding failed).
         case failed
@@ -79,6 +77,12 @@ extension WidgetDataStore {
         stored: WidgetData?,
         now: Date = BusinessClock.now
     ) -> (snapshot: WidgetData?, outcome: SnapshotWriteOutcome) {
+        // A sign-out clears the generation counter. Another window can sign
+        // in as a different user and write the same generation before this
+        // request returns. Check the owner before trusting the counter.
+        if let storedID = stored?.userId, storedID != incoming.userId {
+            return (nil, .superseded)
+        }
         let storedGeneration = stored?.writeGeneration ?? 0
         guard storedGeneration != observedGeneration else {
             // Nobody wrote while the caller was away: its view is still current.
@@ -163,15 +167,14 @@ extension WidgetDataStore {
             .intersection(window)
             .sorted()
 
-        // Each snapshot's flags are day-stamped by its own `lastUpdated`, so
-        // `isPrimaryCompleteForToday(at:)` and friends discard a flag set before
-        // local midnight instead of letting it leak into today.
-        result.primaryDoneToday = newer.isPrimaryCompleteForToday(at: now)
-            || late.isPrimaryCompleteForToday(at: now)
-        result.secondDoneToday = newer.isSecondCompleteForToday(at: now)
-            || late.isSecondCompleteForToday(at: now)
-        result.practiceDoneToday = newer.isPracticeCompleteForToday(at: now)
-            || late.isPracticeCompleteForToday(at: now)
+        // `now` already names the target practice day. The display helpers
+        // can keep yesterday open before 06:00, but a partial snapshot from
+        // yesterday must not credit today once a refresh finds both sits.
+        let newerToday = isSameLocalDay(newer.lastUpdated, now)
+        let lateToday = isSameLocalDay(late.lastUpdated, now)
+        result.primaryDoneToday = (newerToday && newer.primaryDoneToday) || (lateToday && late.primaryDoneToday)
+        result.secondDoneToday = (newerToday && newer.secondDoneToday) || (lateToday && late.secondDoneToday)
+        result.practiceDoneToday = (newerToday && newer.practiceDoneToday) || (lateToday && late.practiceDoneToday)
 
         let anchor = preferredAnchor(late: late, newer: newer)
         result.serverStreak = anchor.streak
