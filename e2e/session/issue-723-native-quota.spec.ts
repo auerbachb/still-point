@@ -21,6 +21,8 @@ test("#723 native Chromium quota failure can be retried without leaving completi
     await expect(page.getByText("OFFLINE · SIT NOT SAVED", { exact: true })).toHaveCount(0);
     await expect(page.getByText("OFFLINE · SAVED PROGRESS", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("textbox")).toHaveCount(0);
+    await expect(page.getByTestId("mood-matrix")).toHaveCount(0);
+    await expect(page.getByRole("slider")).toHaveCount(0);
     expect(mockApiState.sessions).toHaveLength(0);
 
     await tap(page.getByRole("button", { name: "retry save", exact: true }));
@@ -35,6 +37,8 @@ test("#723 native Chromium quota failure can be retried without leaving completi
     await page.context().setOffline(false);
     await tap(retry);
     await expect(banner).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "end-of-session note" })).toBeVisible();
+    await expect(page.getByTestId("mood-matrix")).toBeVisible();
     await expect.poll(() => mockApiState.sessions.length).toBe(1);
     await expect(page.getByText("OFFLINE · SIT NOT SAVED", { exact: true })).toHaveCount(0);
     await tap(page.getByTestId("completion-return-bottom"));
@@ -83,4 +87,47 @@ test("#723 leaving a refused sit withdraws the offline promise until another sit
     await cdp.send("Storage.overrideQuotaForOrigin", { origin });
     await cdp.detach();
   }
+});
+
+test("#723 a lost sit stays lost and its warning does not follow the next account", async ({
+  page, browserName, ensureLoggedIn, mockApiState,
+}) => {
+  test.skip(browserName !== "chromium", "Native quota override uses Chromium DevTools Protocol");
+  const credentials = await ensureLoggedIn();
+  const firstId = mockApiState.user.id;
+  const origin = new URL(page.url()).origin;
+  const cdp = await page.context().newCDPSession(page);
+  const strip = page.getByTestId("offline-indicator");
+  try {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+    await tap(page.getByRole("button", { name: "Begin", exact: true }));
+    await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
+    await expect(page.getByTestId("completion-not-stored")).toBeVisible();
+    await tap(page.getByTestId("completion-return-bottom"));
+    await expect(page).toHaveURL(/\/app\/progress$/);
+    await expect(strip).toHaveText("SIT NOT SAVED");
+  } finally {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin });
+    await cdp.detach();
+  }
+
+  // Restoring quota after leaving completion cannot rescue an unwritten sit.
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await tap(page.getByRole("button", { name: "settings", exact: true }));
+  await expect(page).toHaveURL(/\/app\/settings$/);
+  await expect(strip).toHaveText("SIT NOT SAVED");
+  expect(mockApiState.sessions).toHaveLength(0);
+
+  // Sign up in place so a page reload cannot accidentally clear the warning.
+  await tap(page.getByRole("button", { name: /log out/i }));
+  await tap(page.getByRole("button", { name: "sign up" }));
+  await page.getByPlaceholder("email").fill("second-" + credentials.email);
+  await page.getByPlaceholder("username").fill("next_sitter");
+  await page.getByPlaceholder("password").fill(credentials.password);
+  await tap(page.getByRole("button", { name: "Begin the journey" }));
+  await expect(page.getByRole("button", { name: /log out/i })).toBeVisible();
+  expect(mockApiState.user.id).not.toEqual(firstId);
+  await expect(strip).toHaveCount(0);
+  expect(mockApiState.sessions).toHaveLength(0);
 });
