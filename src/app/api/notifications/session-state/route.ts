@@ -27,7 +27,7 @@ export const POST = withApiHandler(
     const json = await readJsonObject(request);
     if (!json.ok) return json.response;
 
-    const { active, sessionKey } = json.body;
+    const { active, sessionKey, remainingSeconds } = json.body;
     if (typeof active !== "boolean") {
       return NextResponse.json({ error: "active must be a boolean" }, { status: 400 });
     }
@@ -38,6 +38,11 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "sessionKey must be a non-empty string" }, { status: 400 });
     }
 
+    if (remainingSeconds != null &&
+        (typeof remainingSeconds !== "number" || !Number.isSafeInteger(remainingSeconds) || remainingSeconds < 1)) {
+      return NextResponse.json({ error: "remainingSeconds must be a positive integer" }, { status: 400 });
+    }
+
     const prefs = await getOrCreateNotificationPreferences(auth.user.userId);
 
     if (isSessionKey(sessionKey)) {
@@ -45,6 +50,7 @@ export const POST = withApiHandler(
         userId: auth.user.userId,
         sessionKey,
         active,
+        remainingSeconds: active ? remainingSeconds ?? undefined : undefined,
         suppressDuringSession: prefs.suppressDuringSession,
       });
       return NextResponse.json(keyed);

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { BreathSessionResult } from "@/components/BreathCountView";
+import { useLocalWriteFailure } from "@/lib/localWriteFailure";
 import type { User } from "@/lib/api";
 import type { SavedFocusCategory } from "@/lib/constants";
 import { focusActivityDayAfterCompletedSave, type FocusSessionResult } from "@/lib/focusActivity";
@@ -78,7 +79,8 @@ export function useSessionSaveLifecycle({
   // succeeded. Withdraws the offline strip's "sits are saved and upload when you
   // reconnect" promise, which is false for as long as storage refuses writes. A
   // later successful save clears it — that is the proof storage works again.
-  const [localWriteFailed, setLocalWriteFailed] = useState(false);
+  const [failedOwnerId, setFailedOwnerId] = useLocalWriteFailure();
+  const localWriteFailed = failedOwnerId !== null && failedOwnerId === user?.id;
   // #703: the last sit handed to the queue, kept so the completion screen can
   // retry the same one under the same client id — and on the same calendar day.
   // `sessionDate` is pinned here rather than recomputed inside the save, because
@@ -137,8 +139,8 @@ export function useSessionSaveLifecycle({
   // and hands it back with the result.
   const noteQueueWriteOutcome = useCallback((stored: boolean, generation: number) => {
     if (generation !== sessionGeneration.current) return;
-    setLocalWriteFailed(!stored);
-  }, [sessionGeneration]);
+    setFailedOwnerId(stored ? null : user?.id ?? null);
+  }, [sessionGeneration, setFailedOwnerId, user?.id]);
 
   // #703: the one coordinator call behind every sit save — completed, abandoned,
   // and breath alike — so all three classify a settled save the same way. A
@@ -496,8 +498,8 @@ export function useSessionSaveLifecycle({
 
   /** Account teardown: the not-stored warning was about the previous account's sit. */
   const clearLocalWriteFailed = useCallback(() => {
-    setLocalWriteFailed(false);
-  }, []);
+    setFailedOwnerId(null);
+  }, [setFailedOwnerId]);
 
   return {
     completionData,

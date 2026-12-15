@@ -78,8 +78,6 @@ struct RootView: View {
             // #1204: a UI-test invite link arrives once, ahead of the auth check, like
             // a link that opened the app. Signed out, the real path holds it.
             appVM.deliverUITestBuddyInviteOnce()
-            reachability.ownerUserIdProvider = { appVM.currentUser?.id }
-            reachability.onSynced = { appVM.refreshUserAfterSync() }
             await checkAuthAndFlushOfflineQueue()
         }
         // #665: connectivity returning is the read/identity half of the reconnect.
@@ -202,11 +200,15 @@ struct RootView: View {
     // MARK: - Lifecycle
 
     private func checkAuthAndFlushOfflineQueue() async {
+        // #1076: either scene activation or the view task can be first. Wire
+        // the completion callback before either can take the pending sit.
+        reachability.ownerUserIdProvider = { [weak appVM] in appVM?.queueOwnerForSync }
+        reachability.onSynced = { [weak appVM] in appVM?.refreshUserAfterSync(refreshTracks: true) }
         // #1250: an unregister a past sign-out could not deliver. Not awaited: it
         // never gates auth, and its credentials are the old account's own.
         Task { await PushNotificationCoordinator.shared.retryOwedSignOut() }
         await appVM.checkAuth()
-        await reachability.flushOfflineQueue(ownerUserId: appVM.currentUser?.id)
+        await reachability.flushOfflineQueue(ownerUserId: appVM.queueOwnerForSync)
     }
 
     private func syncIdleTimerForeground(_ phase: ScenePhase) {

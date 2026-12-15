@@ -134,6 +134,9 @@ final class WidgetHistoryRefresher {
             // snapshot moved during the fetch, and declines to write at all if
             // the container was cleared by a sign-out in the meantime.
             let outcome = WidgetDataStore.save(snapshot, ifWriteGeneration: baselineGeneration, now: now)
+            // A different window may have switched accounts while this
+            // scene was suspended. Do not unlock controls from its old history.
+            guard outcome != .superseded else { return false }
             WidgetTimelineReloader.reloadHabitWidget()
             didFetch(result.sessions)
             // #663: count the next background refresh from this one.

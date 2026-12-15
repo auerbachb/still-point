@@ -40,6 +40,36 @@ final class UITestAPIStoreCombinedSitTests {
         #expect(user.secondTrackDay == 11)
     }
 
+    /// #1076: a launch read can describe the account before the upload.
+    /// Keep the sit queued until a post-flush read can replace that result.
+    @Test func testQueuedCombinedSitRefreshesBothCountersOnceOnReconnect() async throws {
+        let store = makeStore()
+        let queue = InMemoryOfflineSessionQueueStore()
+        let offline = SessionSyncCoordinator(queueStore: queue, transport: .alwaysFailing)
+        let pending = try await offline.saveCompletedSession(
+            request: request(completed: true, combined: true),
+            clientSessionId: UUID(), ownerUserId: "u-896", thoughts: []
+        )
+        #expect(pending.isPendingSync)
+        let before = try #require(try await store.me(today: "2026-10-27"))
+        let online = SessionSyncCoordinator(queueStore: queue, transport: SessionSyncTransport(
+            createSession: { try await store.createSession($0) }, batchThoughts: { _ in [] }
+        ))
+        let owner = try #require(AuthCheckOwnership.queueOwner(
+            userID: before.id, onAuthScreen: false, awaitingRoute: false
+        ))
+        #expect(try await online.flushPending(ownerUserId: owner) == 1)
+        #expect(try await online.flushPending(ownerUserId: owner) == 0)
+        let after = try #require(try await store.me(today: "2026-10-27"))
+        #expect(after.currentDay == before.currentDay + 1)
+        #expect(after.secondTrackDay == before.secondTrackDay + 1)
+        let done = try await store.getTracksDoneToday(date: "2026-10-27")
+        #expect(done.primary && done.second)
+        let history = try await store.getSessions(today: "2026-10-27")
+        #expect(history.sessions.count == 1)
+        #expect(history.sessions.first?.combined == true)
+    }
+
     @Test func testEndedEarlyCombinedSitAdvancesNeither() async throws {
         let store = makeStore()
         _ = try await store.createSession(request(completed: false, combined: true))

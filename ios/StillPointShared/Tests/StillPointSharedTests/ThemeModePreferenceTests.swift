@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import StillPointShared
 
@@ -91,6 +92,22 @@ struct ThemeModePreferenceStoreTests {
         store.setMode(.dark)
         #expect(store.mode == .dark)
         #expect(ThemePrefs.mode == .dark)
+    }
+
+    // Reading defaults again would miss a broken Observation link. Track
+    // each window independently before changing the preference once.
+    @Test func testChangingThePreferenceInvalidatesBothWindowReaders() async {
+        let store = ThemeModePreferenceStore.shared
+        await confirmation("both theme readers invalidated", expectedCount: 2) { invalidated in
+            for _ in 0..<2 {
+                withObservationTracking {
+                    _ = store.mode
+                } onChange: {
+                    invalidated()
+                }
+            }
+            store.setMode(.light)
+        }
     }
 
     @Test func testAStoreIsSeenByAnotherInstanceReadingStorage() {

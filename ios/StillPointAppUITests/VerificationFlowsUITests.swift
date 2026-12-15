@@ -214,6 +214,59 @@ extension StillPointAppUITests {
         attachScreenshot("1201-session-after-minimal-exit", of: app)
     }
 
+    // MARK: - Foreground authentication (#1059, #1068)
+
+    /// Start from Home so a reset to the fixture's initial route cannot
+    /// masquerade as a successful return to a running sit.
+    @MainActor
+    private func beginSitBeforeAuthRefresh(secondAccount: Bool) -> XCUIApplication {
+        let app = makeApp(
+            seedAuthenticated: true, resetStore: true, sessionSeconds: 600,
+            holdMeSeconds: 2, secondAccount: secondAccount
+        )
+        app.launch()
+        waitForRoot("home", in: app, failureMessage: "Missing signed-in Home")
+        tap(app.buttons["home.beginButton"], thenWaitForRoot: "session", in: app)
+        XCTAssertTrue(app.staticTexts["session.timerLabel"].waitForExistence(timeout: 8))
+        return app
+    }
+
+    @MainActor
+    func testIssue1059_sameAccountForegroundKeepsTheSitRunning() throws {
+        let app = beginSitBeforeAuthRefresh(secondAccount: false)
+        let root = app.otherElements["root.currentView.session"]
+        let previousRead = try XCTUnwrap(root.value as? String)
+        let timer = app.staticTexts["session.timerLabel"]
+        let previousTime = timer.label
+        backgroundAndReactivate(app)
+        // The held read changes the auth-check metric when the response lands.
+        // Checking the route immediately after activation would race that read.
+        let refreshed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND value != %@ AND value != %@",
+                                   previousRead, "coldStartAuthCheckMs=unknown"),
+            object: root
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [refreshed], timeout: 20), .completed)
+        XCTAssertTrue(timer.exists)
+        XCTAssertNotEqual(timer.label, previousTime)
+        attachScreenshot("1059-running-after-foreground-auth", of: app)
+    }
+
+    /// Simulate the result another window's login would produce on revalidation.
+    /// This uses one scene and a held fixture read, without real iPad multitasking.
+    @MainActor
+    func testIssue1068_differentAccountForegroundClosesThePreviousSit() throws {
+        let app = beginSitBeforeAuthRefresh(secondAccount: true)
+        backgroundAndReactivate(app)
+        waitForRoot("home", in: app, timeout: 25, failureMessage: "Old account's sit remained open")
+        XCTAssertFalse(app.staticTexts["session.timerLabel"].exists)
+        openSettings(in: app)
+        let username = app.staticTexts["settings.usernameDisplay"]
+        XCTAssertTrue(username.waitForExistence(timeout: 8))
+        XCTAssertEqual(username.label, "ios_second")
+        attachScreenshot("1068-adopted-account-after-sit", of: app)
+    }
+
     // MARK: - Issue #1076
 
     /// Launches a seeded account on Home. `env` adds the #1199 state-seed flags.
@@ -559,14 +612,6 @@ extension StillPointAppUITests {
     func testIssue754_recoveryBadgeAndDurationSurviveASettingsToggle() throws {
         let app = makeApp(seedAuthenticated: true, resetStore: true)
         app.launchEnvironment["SP_UI_TEST_RECOVERY_RAMP"] = "1"
-        // The ambient-sound toggle asks for the microphone; allow it if the prompt appears.
-        addUIInterruptionMonitor(withDescription: "Microphone permission") { alert in
-            for title in ["Allow", "OK", "Allow While Using App"] where alert.buttons[title].exists {
-                alert.buttons[title].tap()
-                return true
-            }
-            return false
-        }
         app.launch()
         waitForRoot("home", in: app, failureMessage: "Home screen did not appear", assertColdStart: false)
 
@@ -586,12 +631,11 @@ extension StillPointAppUITests {
         let ambient = app.switches["settings.ambientSoundToggle"]
         XCTAssertTrue(ambient.waitForExistence(timeout: 8))
         scrollIntoMiddleBand(ambient, in: app)
-        let wasOn = isOn(ambient)
+        // Seeded on so this save never races the first microphone prompt.
+        waitForAccessibilityValue(ambient, "1", timeout: 8)
         tapSwitch(ambient, in: app)
-        app.tap()  // lets the interruption monitor answer a microphone prompt
-        waitForAccessibilityValue(ambient, wasOn ? "0" : "1", timeout: 8)
-        // The toggle flips at once; the save runs behind the microphone prompt. Wait until the
-        // fake backend has received the Settings request before leaving Settings.
+        waitForAccessibilityValue(ambient, "0", timeout: 8)
+        // Wait for the fake backend, not just the optimistic switch value.
         let requestCount = app.descendants(matching: .any).matching(identifier: "uiTest.settingsRequestCount").firstMatch
         XCTAssertTrue(requestCount.waitForExistence(timeout: 5), "Settings request marker missing")
         let saved = NSPredicate(format: "value != %@", "0")
@@ -619,7 +663,7 @@ extension StillPointAppUITests {
         XCTAssertTrue(error.waitForExistence(timeout: 20))
         XCTAssertEqual(error.label, "Could not reach the server. We will retry your invite.")
         waitForInviteCounter(1, in: app)
-        foregroundInviteApp(app)
+        backgroundAndReactivate(app)
         waitForRoot("buddySession", in: app, timeout: 30, failureMessage: "The retained invite did not retry")
         waitForInviteCounter(2, in: app)
         attachScreenshot("785-invite-retried", of: app)
@@ -643,7 +687,7 @@ extension StillPointAppUITests {
             XCTAssertTrue(error.waitForExistence(timeout: 20))
             XCTAssertEqual(error.label, message)
             waitForInviteCounter(1, in: app)
-            foregroundInviteApp(app)
+            backgroundAndReactivate(app)
             waitForRoot("home", in: app, failureMessage: "Rejected invite routed away from Home")
             assertInviteJoinCountStays(1, in: app)
             attachScreenshot("785-\(outcome)-invite-consumed", of: app)
@@ -686,7 +730,7 @@ extension StillPointAppUITests {
         XCTAssertEqual(app.staticTexts["settings.usernameDisplay"].label, "replacement_account")
         waitForInviteCounter(1, identifier: "uiTest.buddyJoinFinishedCount", in: app)
         openTab(identifier: "tab.home", in: app)
-        foregroundInviteApp(app)
+        backgroundAndReactivate(app)
         waitForRoot("home", in: app, failureMessage: "Old invite reached the replacement account")
         assertInviteJoinCountStays(1, in: app)
         XCTAssertFalse(app.otherElements["root.currentView.buddySession"].exists)
@@ -694,7 +738,7 @@ extension StillPointAppUITests {
     }
 
     @MainActor
-    private func foregroundInviteApp(_ app: XCUIApplication) {
+    private func backgroundAndReactivate(_ app: XCUIApplication) {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").activate()
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.wait(for: .runningBackgroundSuspended, timeout: 5), "App did not background; state=\(app.state.rawValue)")
         app.activate()
@@ -824,5 +868,111 @@ extension StillPointAppUITests {
         XCTAssertTrue(end.waitForExistence(timeout: 5))
         XCTAssertEqual(end.value as? String, saved)
         XCTAssertFalse(indication.exists)
+    }
+
+    /// #1294 and #1295 cover a Quick minute and an extended sit with
+    /// tracking unlocked. The long grid may scroll, but the cue control
+    /// must stay in view in both orientations and while the grid moves.
+    @MainActor
+    func testSessionOptionsStayReachableForShortAndExtendedSits() throws {
+        for seconds in [60, 2400] {
+            let app = makeApp(seedAuthenticated: true, resetStore: true,
+                              sessionSeconds: seconds, timerMultiplier: 0.1,
+                              forceStartSession: true)
+            if seconds == 2400 { app.launchEnvironment["SP_UI_TEST_SNAPSHOT_SEED"] = "1" }
+            app.launch()
+            waitForRoot("session", in: app, failureMessage: "Expected a running sit")
+            let sound = app.buttons["session.soundSettings"]
+            XCTAssertTrue(sound.waitForExistence(timeout: 8))
+            XCTAssertTrue(sound.isHittable)
+            let timer = app.scrollViews["session.timerScrollArea"]
+            let last = app.staticTexts["60s"].firstMatch
+            if seconds == 2400 {
+                let hold = app.descendants(matching: .any)["session.lightDistractionHoldButton"].firstMatch
+                XCTAssertTrue(hold.waitForExistence(timeout: 8))
+                XCTAssertTrue(hold.isHittable)
+                for _ in 0..<4 where !last.exists || !last.isHittable || last.frame.maxY > timer.frame.maxY + 0.5 {
+                    timer.swipeUp()
+                }
+            }
+            XCTAssertTrue(last.waitForExistence(timeout: 8))
+            XCTAssertTrue(last.isHittable)
+            XCTAssertLessThanOrEqual(last.frame.maxY, timer.frame.maxY + 0.5)
+            XCTAssertTrue(sound.isHittable)
+            attachScreenshot("timer-portrait-\(seconds)", of: app)
+            sound.tap()
+            let haptic = app.buttons["Haptic"].firstMatch
+            XCTAssertTrue(haptic.waitForExistence(timeout: 8))
+            haptic.tap()
+            XCTAssertTrue(app.staticTexts["session.endVibration"].waitForExistence(timeout: 5))
+            app.buttons["session.soundDone"].tap()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let landscape = XCTNSPredicateExpectation(
+                predicate: NSPredicate { window, _ in
+                    guard let window = window as? XCUIElement else { return false }
+                    return window.frame.width > window.frame.height
+                }, object: app.windows.firstMatch
+            )
+            XCTAssertEqual(XCTWaiter().wait(for: [landscape], timeout: 8), .completed)
+            XCTAssertTrue(sound.isHittable)
+            XCTAssertEqual(sound.value as? String, "Haptic")
+            attachScreenshot("timer-landscape-\(seconds)", of: app)
+            XCUIDevice.shared.ensurePortraitOrientation()
+            terminateAppReliably(app)
+        }
+    }
+
+    /// #1297 / #1298. Covers choices and warnings, never device delivery.
+    @MainActor
+    func testSessionLockChoicesPersistAndExplainHapticAndFocus() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 600)
+        app.launch()
+        waitForRoot("home", in: app, failureMessage: "Expected Home")
+        let setup = app.buttons["home.timerSetupButton"]
+        XCTAssertTrue(setup.waitForExistence(timeout: 8))
+        scrollElementAboveTabBar(setup, in: app)
+        tapByStableCenter(setup, in: app)
+        let awake = app.switches["home.keepScreenAwakeDuringSessionToggle"]
+        let audio = app.switches["home.keepTickingWhileLockedToggle"]
+        XCTAssertTrue(awake.waitForExistence(timeout: 8))
+        XCTAssertTrue(isOn(awake))
+        XCTAssertFalse(isOn(audio))
+        tapSwitch(awake, in: app)
+        waitForAccessibilityValue(awake, "0", timeout: 5)
+        tapSwitch(audio, in: app)
+        waitForAccessibilityValue(audio, "1", timeout: 5)
+
+        app.buttons["Haptic"].firstMatch.tap()
+        XCTAssertFalse(audio.exists)
+        let warning = app.staticTexts["home.lockExplanation"]
+        XCTAssertTrue(warning.label.contains("suspend vibrations"))
+        let focus = app.descendants(matching: .any)["session.focusGuide"].firstMatch
+        XCTAssertTrue(focus.waitForExistence(timeout: 5))
+        focus.tap()
+        let guidance = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Emergency Bypass")).firstMatch
+        XCTAssertTrue(guidance.waitForExistence(timeout: 5))
+        attachScreenshot("session-focus-guide", of: app)
+
+        app.buttons["home.timerSetupDone"].tap()
+        let begin = app.buttons["home.beginButton"]
+        scrollIntoMiddleBand(begin, in: app)
+        tap(begin, thenWaitForRoot: "session", in: app)
+        let settings = app.buttons["session.soundSettings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        XCTAssertEqual(settings.value as? String, "Haptic")
+        settings.tap()
+        XCTAssertTrue(app.staticTexts["session.endVibration"].waitForExistence(timeout: 5))
+        XCTAssertFalse(isOn(app.switches["session.keepScreenAwakeDuringSessionToggle"]))
+        let lockedAudio = app.switches["session.keepTickingWhileLockedToggle"]
+        XCTAssertFalse(lockedAudio.exists)
+        app.buttons["Voice"].firstMatch.tap()
+        XCTAssertTrue(lockedAudio.waitForExistence(timeout: 5))
+        XCTAssertTrue(isOn(lockedAudio))
+        XCTAssertTrue(app.staticTexts["session.lockExplanation"].label.contains("final minute"))
+        tapSwitch(lockedAudio, in: app)
+        waitForAccessibilityValue(lockedAudio, "0", timeout: 5)
+        app.buttons["Tick"].firstMatch.tap()
+        XCTAssertFalse(isOn(lockedAudio))
+        attachScreenshot("locked-timer-cues", of: app)
     }
 }

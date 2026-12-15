@@ -128,36 +128,56 @@ test.describe("#960 recap return button clears the bottom nav at any recap heigh
     });
   }
 
-  test("at the document end the recap content scrolls clear of the pinned button and the nav", async ({
-    page,
-    ensureLoggedIn,
-  }) => {
-    const { width } = page.viewportSize()!;
-    await page.setViewportSize({ width, height: 568 });
-    await openRecap(page, ensureLoggedIn);
+  for (const height of [568, 844]) {
+    test(`#1213 note and Mood shift scroll clear of the pinned button at ${height}px`, async ({
+      page, ensureLoggedIn, browserName,
+    }, testInfo) => {
+      const { width } = page.viewportSize()!;
+      await page.setViewportSize({ width, height });
+      await openRecap(page, ensureLoggedIn);
+      const button = page.getByTestId("completion-return-bottom");
+      const nav = page.getByTestId("app-nav");
+      const note = page.getByRole("textbox", { name: "end-of-session note" });
+      const grid = page.getByTestId("mood-matrix");
+      // Capture at real phone heights for review. WebKit does not reproduce
+      // the address bar or safe-area insets of Safari on a physical iPhone.
+      const capture = async (stage: string) => {
+        if (browserName !== "webkit") return;
+        const path = testInfo.outputPath(`recap-${width}x${height}-${stage}.png`);
+        await page.screenshot({ path, scale: "css" });
+        await testInfo.attach(stage, { path, contentType: "image/png" });
+      };
+      const expectButtonClear = async () => {
+        const buttonBox = await button.boundingBox();
+        const navBox = await nav.boundingBox();
+        expect(buttonBox!.y).toBeGreaterThanOrEqual(0);
+        expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
+      };
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expectButtonClear();
+      await capture("start");
 
-    const returnButton = page.getByTestId("completion-return-bottom");
-    const navBar = page.getByTestId("app-nav");
-    const grid = page.getByTestId("mood-matrix");
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollHeight > document.documentElement.clientHeight))
-      .toBe(true);
+      // At the shortest height the grid cannot fit all at once. Check that
+      // the note can be brought fully into view before scrolling to the end.
+      await note.evaluate(el => el.scrollIntoView({ block: "center" }));
+      await expect(note).toBeInViewport({ ratio: 1 });
+      const noteBox = await note.boundingBox();
+      expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual((await button.boundingBox())!.y + 1);
+      await expectButtonClear();
+      await capture("note");
 
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await expect
-      .poll(() => page.evaluate(() => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => page.evaluate(() => {
         const root = document.documentElement;
-        return root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
-      }), { message: "the page should scroll to its end" })
-      .toBe(true);
-
-    const gridBox = await grid.boundingBox();
-    const buttonBox = await returnButton.boundingBox();
-    const navBox = await navBar.boundingBox();
-    expect(gridBox && buttonBox && navBox).toBeTruthy();
-    expect(gridBox!.y + gridBox!.height, "the Mood shift grid should clear the pinned button").toBeLessThanOrEqual(buttonBox!.y + 1);
-    expect(buttonBox!.y + buttonBox!.height, "the button should clear the nav at the end").toBeLessThanOrEqual(navBox!.y + 1);
-  });
+        return root.scrollTop > 0 && root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
+      })).toBe(true);
+      const gridBox = await grid.boundingBox();
+      expect(gridBox!.y + gridBox!.height).toBeLessThanOrEqual((await button.boundingBox())!.y + 1);
+      await expectButtonClear();
+      await capture("end");
+    });
+  }
 
   test("the desktop recap keeps its return button in flow", async ({ page, ensureLoggedIn }) => {
     const { height } = page.viewportSize()!;

@@ -172,7 +172,10 @@ public enum SessionTickLogic {
         isAbandoned: Bool,
         cursor: Cursor
     ) -> Outcome {
-        Outcome(
+        // #1297: on wake the clock may cross the finish by minutes. Complete
+        // the sit, but give a late vibration the same deadline as a late bell.
+        let onTime = CueDeliveryLogic.isOnTime(dueAt: Double(totalSeconds), now: elapsed)
+        return Outcome(
             elapsed: Double(totalSeconds),
             completedNaturally: true,
             cursor: cursor,
@@ -185,10 +188,9 @@ public enum SessionTickLogic {
                 // #1293: resolve the mode on this tick. Haptic ends with one
                 // vibration even if the stored end sound is enabled. Tick and
                 // Voice keep the on-time delivery rule (#1176).
-                playCompletion: !isAbandoned && CueModeLogic.completionSoundEnabled(prefs)
-                    && CueDeliveryLogic.isOnTime(dueAt: Double(totalSeconds), now: elapsed),
+                playCompletion: onTime && !isAbandoned && CueModeLogic.completionSoundEnabled(prefs),
                 haptic: HapticCueLogic.sessionEndCue(
-                    hapticsEnabled: CueModeLogic.mode(of: prefs) == .haptic,
+                    hapticsEnabled: onTime && CueModeLogic.mode(of: prefs) == .haptic,
                     completedNaturally: true,
                     isAbandoned: isAbandoned
                 ).map { HapticCueLogic.Firing(cue: $0) }

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/auth.fixture";
+import { STUB_WAKE_LOCK, wakeState } from "../utils/wake-lock";
 import {
   expectMinimumTapTarget,
   expectNoHorizontalOverflow,
@@ -84,60 +85,6 @@ const REFUSE_INDEXED_DB_ASYNC = `
   };
 })();
 `;
-
-/** Records every wake lock request and explicit release on `window.__wake`.
- *  `window.__wake.systemRelease()` models the browser dropping the lock while
- *  the page stays visible: it marks the sentinel released and fires its
- *  `release` event, as the UA does (an explicit `release()` fires no event). */
-const STUB_WAKE_LOCK = `
-(() => {
-  window.__wake = { requests: [], releases: 0, rejectNext: false, live: [] };
-  const wakeLock = {
-    request(type) {
-      if (window.__wake.rejectNext) {
-        return Promise.reject(new DOMException("Battery saver", "NotAllowedError"));
-      }
-      window.__wake.requests.push(type);
-      const listeners = [];
-      const sentinel = {
-        released: false,
-        type,
-        release() {
-          if (!this.released) window.__wake.releases += 1;
-          this.released = true;
-          return Promise.resolve();
-        },
-        addEventListener(name, fn) { if (name === "release") listeners.push(fn); },
-        removeEventListener(name, fn) {
-          const i = listeners.indexOf(fn);
-          if (name === "release" && i >= 0) listeners.splice(i, 1);
-        },
-        _fireSystemRelease() {
-          this.released = true;
-          listeners.slice().forEach((fn) => fn());
-        },
-      };
-      window.__wake.live.push(sentinel);
-      return Promise.resolve(sentinel);
-    },
-  };
-  Object.defineProperty(navigator, "wakeLock", { value: wakeLock, configurable: true });
-  window.__wake.systemRelease = () => {
-    const held = window.__wake.live.filter((s) => !s.released);
-    held.forEach((s) => s._fireSystemRelease());
-    return held.length;
-  };
-})();
-`;
-
-type WakeState = { requests: string[]; releases: number };
-
-async function wakeState(page: Page): Promise<WakeState> {
-  return page.evaluate(() => {
-    const w = (window as unknown as { __wake: WakeState }).__wake;
-    return { requests: [...w.requests], releases: w.releases };
-  });
-}
 
 function beginButton(page: Page) {
   return page.getByRole("button", { name: "Begin", exact: true });
@@ -273,6 +220,23 @@ test.describe("#786 solo enable-local-audio alert", () => {
 });
 
 test.describe("#725 web screen wake lock", () => {
+  test("Settings offers the default-on switch and disabling it applies to the next sit", async ({ page, ensureLoggedIn }) => {
+    await page.addInitScript(STUB_WAKE_LOCK);
+    await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: "settings", exact: true }));
+    const toggle = page.getByRole("button", { name: /keeping screen on during session/i });
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await tap(toggle);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/app");
+    await tap(beginButton(page));
+    const digits = page.locator("[data-session-timer-digits]");
+    await expect(digits).toBeVisible();
+    const first = await digits.textContent();
+    await expect.poll(() => digits.textContent()).not.toBe(first);
+    expect((await wakeState(page)).requests).toEqual([]);
+  });
+
   test("requests a screen wake lock when a solo sit begins", async ({ page, ensureLoggedIn }) => {
     await page.addInitScript(STUB_WAKE_LOCK);
     await ensureLoggedIn();
@@ -369,6 +333,10 @@ test.describe("#725 web screen wake lock", () => {
       delete (Navigator.prototype as unknown as Record<string, unknown>).wakeLock;
     });
     await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: "settings", exact: true }));
+    await expect(page.getByRole("button", { name: /log out/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /keeping screen on during session/i })).toHaveCount(0);
+    await page.goto("/app");
     await tap(beginButton(page));
 
     await expect(page.locator("[data-session-timer-digits]")).toBeVisible();
@@ -438,6 +406,36 @@ test.describe("#688 sound toggle pills @320px", () => {
     }).toPass({ timeout: 8_000 });
   });
 
+  test("keyboard access to the cue picker and both independent sound toggles", async ({ page, ensureLoggedIn }) => {
+    await ensureLoggedIn();
+    await tap(beginButton(page));
+    const cue = page.getByTestId("session.cueMode");
+    await expect(cue.getByRole("radio")).toHaveCount(3);
+    const selected = cue.locator('[aria-checked="true"]');
+    for (let i = 0; i < 30 && !(await selected.evaluate(el => el === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(selected).toBeFocused();
+    for (const mode of ["haptic", "voice", "tick"]) {
+      await page.keyboard.press("ArrowRight");
+      const radio = cue.getByRole("radio", { name: mode, exact: true });
+      await expect(radio).toBeFocused();
+      await expect(radio).toHaveAttribute("aria-checked", "true");
+    }
+    for (const label of ["chime", "end"]) {
+      const pill = page.locator(`[data-sound-toggle="${label}"]`);
+      await page.keyboard.press("Tab");
+      await expect(pill).toBeFocused();
+      await expect(pill).not.toHaveCSS("outline-style", "none");
+      await expect(pill).not.toHaveCSS("outline-width", "0px");
+      const wasPressed = (await pill.getAttribute("aria-pressed")) === "true";
+      await page.keyboard.press("Enter");
+      await expect(pill).toHaveAttribute("aria-pressed", String(!wasPressed));
+      await page.keyboard.press("Space");
+      await expect(pill).toHaveAttribute("aria-pressed", String(wasPressed));
+    }
+  });
+
   test("each pill exposes aria-pressed and flips it on tap", async ({ page, ensureLoggedIn }) => {
     await ensureLoggedIn();
     await tap(beginButton(page));
@@ -486,3 +484,48 @@ test.describe("#723 sit not saved when IndexedDB is refused", () => {
     expect(mockApiState.sessions.length, "an asynchronously refused sit is not uploaded").toBe(0);
   });
 });
+
+for (const viewport of [{ width: 320, height: 450 }, { width: 1280, height: 800 }]) {
+  test(`#1192 reduced-motion focus game, suppression and wake lock at ${viewport.width}px`, async ({ page, ensureLoggedIn }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(STUB_WAKE_LOCK);
+    const reports: { active: boolean; sessionKey: string }[] = [];
+    await page.route("**/api/notifications/session-state", (route) => {
+      reports.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true } });
+    });
+    await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: /focus games/i }));
+    const start = Date.now();
+    await page.clock.setFixedTime(start);
+    await tap(page.getByRole("button", { name: "Start", exact: true }));
+    const grid = page.getByRole("group", { name: "Grid" });
+    const cells = grid.getByRole("button");
+    await expect(cells).toHaveCount(viewport.height < 500 ? 12 : 24);
+    const fits = await cells.evaluateAll(buttons => buttons.every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+    }));
+    expect(fits, "all grid targets fit the width and are at least 44px").toBe(true);
+    await expect.poll(() => reports.at(-1)?.active).toBe(true);
+    const key = reports.at(-1)!.sessionKey;
+    await expect.poll(async () => (await wakeState(page)).requests).toContain("screen");
+
+    // Advance beyond the longest random gap and hold the response window open.
+    await page.clock.setFixedTime(start + 9000);
+    const lit = grid.getByRole("button", { name: "Lit square: tap it" });
+    await expect(lit).toHaveCSS("box-shadow", "none");
+    await expect(lit).toHaveCSS("transition-property", "none");
+    await tap(lit);
+    await expect(page.getByText("1 hit · streak 1")).toBeVisible();
+    const saved = page.waitForRequest(req => req.url().endsWith("/api/sessions") && req.method() === "POST");
+    await tap(page.getByRole("button", { name: "End focus game" }));
+    expect((await saved).postDataJSON()).toMatchObject({ focusCategory: "game", gameScore: 1 });
+    await expect.poll(() => reports.at(-1)).toEqual({ active: false, sessionKey: key });
+    await expect.poll(async () => {
+      const { releases, requests } = await wakeState(page);
+      return requests.length - releases;
+    }).toBe(0);
+  });
+}

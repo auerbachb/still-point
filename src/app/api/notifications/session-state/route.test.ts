@@ -227,6 +227,17 @@ describe("/api/notifications/session-state", () => {
     expect(dbUpdate).not.toHaveBeenCalled();
   });
 
+  test("accepts only a positive integer countdown for a timed hold", async () => {
+    const { POST } = await import("./route");
+    for (const remainingSeconds of [-1, 0, 1.5, "300"]) {
+      expect((await POST(post({ active: true, sessionKey: "sit-a", remainingSeconds }))).status).toBe(400);
+    }
+    expect(applyKeyedSessionState).not.toHaveBeenCalled();
+    applyKeyedSessionState.mockResolvedValue({ sessionActiveUntil: null, suppressDuringSession: true });
+    await POST(post({ active: true, sessionKey: "sit-a", remainingSeconds: 300 }));
+    expect(applyKeyedSessionState).toHaveBeenCalledWith(expect.objectContaining({ remainingSeconds: 300 }));
+  });
+
   test("a keyed release delegates so another sit's hold can remain", async () => {
     applyKeyedSessionState.mockResolvedValue({
       sessionActiveUntil: "2026-06-01T12:04:00.000Z",

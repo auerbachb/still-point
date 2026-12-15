@@ -97,6 +97,7 @@ final class SessionTimerEngine {
     private func tick() {
         guard let startDate, let inputs = tickInputs?() else { return }
 
+        let measuredAt = ContinuousClock.now
         let outcome = SessionTickLogic.advance(
             to: Date().timeIntervalSince(startDate) * timerMultiplier,
             totalSeconds: inputs.totalSeconds,
@@ -110,18 +111,22 @@ final class SessionTimerEngine {
             timer?.cancel()
         }
         onTick?(outcome)
-        play(outcome.effects)
+        play(outcome.effects, measuredAt: measuredAt, remaining: Double(inputs.totalSeconds) - outcome.elapsed)
     }
 
     // MARK: - Cues
 
     /// Plays what one tick owes, in the order `SessionTickLogic.Effects` lists it.
-    private func play(_ effects: SessionTickLogic.Effects) {
+    private func play(_ effects: SessionTickLogic.Effects, measuredAt: ContinuousClock.Instant, remaining: Double) {
         if effects.cancelVoiceCountdown {
             AudioEngine.shared.cancelVoiceCountdownPlayback()
         }
         if let second = effects.voiceCountdownSecond {
-            AudioEngine.shared.playVoiceCountdown(seconds: second)
+            let deadline = CueDeliveryLogic.spokenSecondDeadline(
+                measuredAt: measuredAt, remaining: remaining,
+                spokenSecond: second, timerMultiplier: timerMultiplier
+            )
+            AudioEngine.shared.playVoiceCountdown(seconds: second, deadline: deadline)
         }
         if effects.playTick {
             AudioEngine.shared.playTick()

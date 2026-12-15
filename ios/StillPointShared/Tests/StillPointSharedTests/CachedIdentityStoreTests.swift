@@ -66,6 +66,30 @@ final class CachedIdentityStoreTests {
         #expect(restored.ambientSoundEnabled == user.ambientSoundEnabled)
     }
 
+    /// #754, #695: an account updated during recovery must restore the same
+    /// duration on Home and the widget when the next identity read is offline.
+    @Test func settingsAndRecoverySurviveAnOfflineReadAndWidgetRebuild() throws {
+        let user = makeUser(currentDay: 30, dualTrackEnabled: false)
+        let updated = user.updating(username: "renamed", dualTrackEnabled: true, longSessionPeriod: .pm)
+        #expect(CachedIdentityStore.save(updated, into: defaults))
+
+        let offline = OfflineAuth.outcome(for: URLError(.notConnectedToInternet), hasCachedIdentity: true)
+        #expect(offline.usesCachedIdentity)
+        #expect(!CachedIdentityStore.clearIfAuthoritative(on: offline.cause, from: defaults))
+        let identity = try #require(CachedIdentityStore.load(from: defaults))
+        #expect(identity.username == "renamed")
+        #expect(identity.ambientSoundEnabled)
+        let widget = WidgetDataStore.makeSnapshot(
+            user: identity, primaryDoneToday: false, secondDoneToday: false,
+            practiceDoneToday: false, previous: .loggedOut
+        )
+        #expect(widget.dualTrackEnabled)
+        #expect(widget.longSessionPeriod == .pm)
+        let expected = DurationRecovery.recoveryStepDuration(targetDay: 30, totalSteps: 4, step: 2)
+        #expect(widget.primaryDurationSeconds == expected)
+        #expect(widget.primaryDurationSeconds < StillPoint.duration(forDay: 30))
+    }
+
     @Test func testLoadReturnsNilWhenNothingCached() {
         #expect(CachedIdentityStore.load(from: defaults) == nil)
     }

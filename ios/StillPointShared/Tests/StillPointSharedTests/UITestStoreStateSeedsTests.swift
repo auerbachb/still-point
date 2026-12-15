@@ -87,6 +87,7 @@ struct UITestStoreStateSeedsTests {
 
     @Test func recoveryRampSeedIsAnActiveRampWithAMissedDayGap() throws {
         let store = Self.seeded(recoveryRamp: true)
+        #expect(store.user.ambientSoundEnabled)
 
         let ramp = try #require(DurationRecovery.activeRecovery(DurationRecovery.recoveryFields(from: store.user)))
         #expect(ramp.recoveryTargetDay == 3)

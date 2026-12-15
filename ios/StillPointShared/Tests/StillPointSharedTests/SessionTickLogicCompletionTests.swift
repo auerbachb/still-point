@@ -101,6 +101,23 @@ struct SessionTickLogicCompletionTests: SessionTickLogicTestSupport {
         #expect(!outcome.effects.playCompletion)
     }
 
+    @Test(arguments: HapticCueLogic.Interval.allCases)
+    func unlockAfterSuspensionNeverReplaysTheFinish(interval: HapticCueLogic.Interval) {
+        let sound = prefs(chime: true, completion: true, haptics: true, interval: interval)
+        let before = advance(47.2, total: 300, prefs: sound)
+        let justInTime = advance(300 + CueDeliveryLogic.maxLatenessSeconds,
+                                 total: 300, prefs: sound, cursor: before.cursor)
+        #expect(justInTime.effects.haptic == .sessionEnd)
+        let unlock = advance(480, total: 300, prefs: sound, cursor: before.cursor)
+        #expect(unlock.completedNaturally)
+        #expect(unlock.elapsed == 300)
+        #expect(unlock.effects.haptic == nil)
+        #expect(!unlock.effects.playCompletion)
+        #expect(!unlock.effects.playChime)
+        #expect(!unlock.effects.playTick)
+        #expect(unlock.effects.voiceCountdownSecond == nil)
+    }
+
     // MARK: - A whole sit
 
     @Test func testAThreeMinuteSitTicksEverySecondRingsTwiceAndCompletesOnce() {

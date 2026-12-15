@@ -23,7 +23,10 @@ public final class AudioEngine: @unchecked Sendable {
     /// No-op on macOS / host builds.
     public func preloadVoiceCountdown() {}
     /// No-op on macOS / host builds.
-    public func playVoiceCountdown(seconds: Int) {}
+    public func playVoiceCountdown(
+        seconds: Int,
+        deadline: ContinuousClock.Instant = ContinuousClock.now.advanced(by: .seconds(1))
+    ) {}
     /// No-op on macOS / host builds.
     public func cancelVoiceCountdownPlayback() {}
 }
@@ -56,6 +59,7 @@ public final class AudioEngine: @unchecked Sendable {
     private let notificationCenter = NotificationCenter.default
     private var observerTokens: [NSObjectProtocol] = []
     private var wasRunningBeforeInterruption = false
+    private var backgroundCues = BackgroundCuePolicy()
     /// Set to true while AmbientSoundManager's capture engine is running so
     /// configureAudioSession() switches to .playAndRecord instead of .playback.
     private var isAmbientCaptureActive = false
@@ -364,18 +368,22 @@ public final class AudioEngine: @unchecked Sendable {
     }
 
     /// Play the voice countdown clip for the given remaining seconds (1–60).
-    public func playVoiceCountdown(seconds: Int) {
-        serialQueue.async { [self] in self._playVoiceCountdown(seconds: seconds) }
+    /// Buddy supplies whole seconds. Solo supplies a deadline from its finer clock.
+    public func playVoiceCountdown(
+        seconds: Int,
+        deadline: ContinuousClock.Instant = ContinuousClock.now.advanced(by: .seconds(1))
+    ) {
+        serialQueue.async { [self] in self._playVoiceCountdown(seconds: seconds, deadline: deadline) }
     }
 
-    private func _playVoiceCountdown(seconds: Int) {
-        guard seconds >= 1 && seconds <= 60 else { return }
+    private func _playVoiceCountdown(seconds: Int, deadline: ContinuousClock.Instant) {
+        guard backgroundCues.permitsPlayback, (1...60).contains(seconds), ContinuousClock.now < deadline else { return }
 
         voicePlaybackEpoch += 1
         let epoch = voicePlaybackEpoch
 
         if let buffer = voiceBufferCache[seconds] {
-            _doPlayVoiceBuffer(buffer)
+            _doPlayVoiceBuffer(buffer, deadline: deadline)
         } else {
             // Decode off serialQueue so a cache miss cannot delay tick/chime/completion.
             decodeQueue.async { [self] in
@@ -385,7 +393,7 @@ public final class AudioEngine: @unchecked Sendable {
                     // Guard against stale epochs (cancel or a newer play arrived).
                     guard self.voicePlaybackEpoch == epoch else { return }
                     self.voiceBufferCache[seconds] = buffer
-                    self._doPlayVoiceBuffer(buffer)
+                    self._doPlayVoiceBuffer(buffer, deadline: deadline)
                 }
             }
         }
@@ -393,7 +401,10 @@ public final class AudioEngine: @unchecked Sendable {
 
     /// Schedule and play `buffer` on a voice player.
     /// Must be called on serialQueue.
-    private func _doPlayVoiceBuffer(_ buffer: AVAudioPCMBuffer) {
+    private func _doPlayVoiceBuffer(_ buffer: AVAudioPCMBuffer, deadline: ContinuousClock.Instant) {
+        // A lock can suspend this queue even when background audio is
+        // enabled. Skip expired numbers before touching any active player.
+        guard backgroundCues.permitsPlayback, ContinuousClock.now < deadline else { return }
         // #768: the media server is gone. Rebuilding here would create an
         // engine it cannot run, and this clip would play into that graph.
         guard AudioRecoveryLogic.shouldPlayCue(mediaServicesLost: mediaServicesAreUnavailable()) else { return }
@@ -418,7 +429,7 @@ public final class AudioEngine: @unchecked Sendable {
         // #710: an AVAudioPlayerNode raises when started while its engine is not
         // running, so recovery has to succeed before scheduling. When it does not,
         // this clip is dropped and the next second's play retries from scratch.
-        guard ensureEngineRunning() else { return }
+        guard ensureEngineRunning(), ContinuousClock.now < deadline else { return }
         // #941: the clip starts playing only now. Restarting a stopped engine
         // above can take a while, so the next clip's burst window counts from
         // here, not from when this clip was planned.
@@ -803,12 +814,15 @@ public final class AudioEngine: @unchecked Sendable {
 
     private func handleDidEnterBackground() {
         serialQueue.async { [weak self] in
-            guard let self, self.engine.isRunning else { return }
-            // #722: read fresh so a Settings change applies to a sit already running.
-            guard BackgroundTickPrefs.shouldPauseEngineOnBackground(
+            guard let self else { return }
+            self.backgroundCues.enterBackground(
                 keepTickingWhileLocked: BackgroundTickPrefs.keepTickingWhileLocked()
-            ) else { return }
-            self.engine.pause()
+            )
+            guard !self.backgroundCues.permitsPlayback else { return }
+            // Invalidate outstanding decodes too. An in-flight word must not
+            // start on return or restart the engine while the screen is off.
+            self._cancelVoiceCountdownPlayback()
+            if self.engine.isRunning { self.engine.pause() }
         }
     }
 
@@ -817,6 +831,7 @@ public final class AudioEngine: @unchecked Sendable {
         // and resumeAfterInterruptionIfNeeded() comments. The next playSynthesized
         // call will start the engine safely. Issue #262.
         serialQueue.async { [weak self] in
+            self?.backgroundCues.enterForeground()
             self?.configureAudioSession()
         }
     }
@@ -826,6 +841,7 @@ public final class AudioEngine: @unchecked Sendable {
         requestedAt: UInt64,
         generator: @escaping (_ phase: Double, _ sampleRate: Double) -> Float
     ) {
+        guard backgroundCues.permitsPlayback else { return }
         // #768: hold the cue while the media server is down. The reset handler
         // clears the flag and rebuilds; a rebuild from this call would not.
         guard AudioRecoveryLogic.shouldPlayCue(mediaServicesLost: mediaServicesAreUnavailable()) else { return }

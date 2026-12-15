@@ -27,6 +27,11 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      suite:
+        description: "Run the usual release checks or the extra timer and account regressions"
+        type: choice
+        options: [release, regressions]
+        default: release
       ref:
         description: "Commit ref to test. Defaults to the ref this run was dispatched from."
         type: string
@@ -43,7 +48,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [smoke, critical]
+        # Reusable release calls always use smoke and critical. The extended
+        # checks are available for manual runs without changing release time.
+        lane: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.suite == 'regressions'
+            && '["timer","account"]' || '["smoke","critical"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,8 +73,8 @@ jobs:
         uses: ./.github/actions/ios-xcodegen
 
       # iOS UITest retries are controlled by `scripts/e2e/run-ios-tests.sh` (2nd arg =
-      # MAX_RETRIES). `package.json` passes `1` for both smoke and critical (`e2e:ios:*`),
-      # so each lane runs a single xcodebuild attempt unless that script is changed.
+      # MAX_RETRIES). `package.json` passes `2` for both smoke and critical (`e2e:ios:*`),
+      # so eligible infrastructure failures can be retried once.
       - name: Run iOS ${{ matrix.lane }} lane
         env:
           E2E_ENV: ci

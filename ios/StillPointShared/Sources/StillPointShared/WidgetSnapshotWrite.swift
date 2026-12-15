@@ -31,10 +31,8 @@ extension WidgetDataStore {
         /// A newer snapshot landed during the caller's `await`; the caller's
         /// snapshot was folded onto it instead of replacing it.
         case merged
-        /// The stored snapshot was cleared while the caller was suspended — an
-        /// authoritative sign-out (`shouldClearStoredSnapshot(on:)`). Nothing was
-        /// written; a signed-out container is never re-populated from a fetch
-        /// that outlived its session.
+        /// Sign-out cleared the store or another account took its place while
+        /// this fetch was suspended. Its result no longer belongs here.
         case superseded
         /// The write itself failed (no shared container, or encoding failed).
         case failed
@@ -79,6 +77,12 @@ extension WidgetDataStore {
         stored: WidgetData?,
         now: Date = BusinessClock.now
     ) -> (snapshot: WidgetData?, outcome: SnapshotWriteOutcome) {
+        // A sign-out clears the generation counter. Another window can sign
+        // in as a different user and write the same generation before this
+        // request returns. Check the owner before trusting the counter.
+        if let storedID = stored?.userId, storedID != incoming.userId {
+            return (nil, .superseded)
+        }
         let storedGeneration = stored?.writeGeneration ?? 0
         guard storedGeneration != observedGeneration else {
             // Nobody wrote while the caller was away: its view is still current.
@@ -163,15 +167,14 @@ extension WidgetDataStore {
             .intersection(window)
             .sorted()
 
-        // Each snapshot's flags are day-stamped by its own `lastUpdated`, so
-        // `isPrimaryCompleteForToday(at:)` and friends discard a flag set before
-        // local midnight instead of letting it leak into today.
-        result.primaryDoneToday = newer.isPrimaryCompleteForToday(at: now)
-            || late.isPrimaryCompleteForToday(at: now)
-        result.secondDoneToday = newer.isSecondCompleteForToday(at: now)
-            || late.isSecondCompleteForToday(at: now)
-        result.practiceDoneToday = newer.isPracticeCompleteForToday(at: now)
-            || late.isPracticeCompleteForToday(at: now)
+        // `now` already names the target practice day. The display helpers
+        // can keep yesterday open before 06:00, but a partial snapshot from
+        // yesterday must not credit today once a refresh finds both sits.
+        let newerToday = isSameLocalDay(newer.lastUpdated, now)
+        let lateToday = isSameLocalDay(late.lastUpdated, now)
+        result.primaryDoneToday = (newerToday && newer.primaryDoneToday) || (lateToday && late.primaryDoneToday)
+        result.secondDoneToday = (newerToday && newer.secondDoneToday) || (lateToday && late.secondDoneToday)
+        result.practiceDoneToday = (newerToday && newer.practiceDoneToday) || (lateToday && late.practiceDoneToday)
 
         let anchor = preferredAnchor(late: late, newer: newer)
         result.serverStreak = anchor.streak
@@ -217,5 +220,38 @@ extension WidgetDataStore {
         if lateDate > newerDate { return (late.serverStreak, lateDate) }
         if newerDate > lateDate { return (newer.serverStreak, newerDate) }
         return (max(late.serverStreak ?? 0, newer.serverStreak ?? 0), lateDate)
+    }
+}
+
+/// #1068: a scene can retain its own user long after another window has
+/// switched accounts. The app keeps one of these on the main actor, separate
+/// from the persisted identity, which can be temporarily unavailable.
+public struct WidgetForegroundOwner: Sendable {
+    private var accountID: String?
+    private var adoptedGeneration = 0
+
+    public init() {}
+
+    /// A real adoption, including an offline launch, establishes the writer.
+    /// A same-account settings response from an old window cannot reclaim it.
+    public mutating func adopt(_ incoming: String, replacing previous: String?, credentials: CredentialOwner.Snapshot) {
+        guard previous != incoming,
+              credentials.accountId == nil || credentials.accountId == incoming else { return }
+        accountID = incoming
+        adoptedGeneration = credentials.generation
+    }
+
+    public mutating func clear() {
+        accountID = nil
+    }
+
+    /// The token can change before the adopting window gets its main-actor
+    /// turn. Reject that mismatch too. Offline cold starts have no token owner.
+    public func permits(_ userID: String, credentials: CredentialOwner.Snapshot) -> Bool {
+        guard accountID == userID else { return false }
+        if let current = credentials.accountId { return current == userID }
+        // Logout invalidates the token before the sign-out UI finishes.
+        // An unknown owner is valid only for the original offline adoption.
+        return credentials.generation == adoptedGeneration
     }
 }

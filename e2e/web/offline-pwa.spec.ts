@@ -323,6 +323,15 @@ test.describe("offline-first web PWA", () => {
       // It is the only uploader here: headless Chromium has Background Sync
       // disabled, so the worker's sync flush never runs, as on Safari, which has
       // no Background Sync at all.
+      const beforeReconnect = page.url();
+      await page.evaluate(() => {
+        const watch = new MutationObserver(() => {
+          if ([...document.querySelectorAll("button")].some(el => el.textContent === "sign up")) {
+            document.documentElement.dataset.sawSignIn = "true";
+          }
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+      });
       await network.goOnline();
 
       // Synced rows are pruned only on return home (#947), after that return's
@@ -347,6 +356,11 @@ test.describe("offline-first web PWA", () => {
         await isSameDocument(page),
         "the page was not reloaded on reconnect",
       ).toBe(true);
+      await expect(page).toHaveURL(beforeReconnect);
+      await expect(page.locator("html")).not.toHaveAttribute("data-saw-sign-in", "true");
+      await tap(page.getByRole("button", { name: /^history$/i }));
+      await tap(page.getByRole("button", { name: "Session buildup", exact: true }));
+      await expect(page.getByText("Session 1", { exact: true })).toHaveCount(1);
     });
 
     // #1198 / #701: a cached identity whose server session has since ended.
@@ -492,5 +506,53 @@ test.describe("offline-first web PWA", () => {
       await page.evaluate(() => localStorage.getItem("stillpoint_cached_user_v1")),
       "an authoritative rejection clears the cached identity",
     ).toBeNull();
+  });
+});
+
+workerTest.describe("#718 / #347 local service-worker push display", () => {
+  workerTest.use({ serviceWorkers: "allow" });
+
+  workerTest("a push is suppressed only during the sit and defaults to /app", async ({
+    page, context, browserName, ensureLoggedIn,
+  }) => {
+    workerTest.skip(browserName !== "chromium", "Playwright exposes service worker evaluation on Chromium");
+    await ensureLoggedIn();
+    await waitForServiceWorkerControl(page);
+    const worker = context.serviceWorkers().find(w => new URL(w.url()).pathname === "/sw.js");
+    if (!worker) throw new Error("No controlling Still Point worker");
+    const suppressed = () => page.evaluate(async () => {
+      const response = await caches.match("https://still-point.internal/__session_suppression__");
+      return (await response?.json())?.suppress;
+    });
+
+    // Exercise the registered worker's real push handler without sending to a
+    // subscription or showing anything on the host. Wait for event.waitUntil
+    // before testing the negative case so a slow handler cannot pass it.
+    const display = () => worker.evaluate(async () => {
+      const { registration } = self as unknown as { registration: ServiceWorkerRegistration };
+      const calls: { title: string; url: string }[] = [];
+      const original = registration.showNotification;
+      registration.showNotification = async (title, options) => {
+        calls.push({ title, url: options?.data?.url });
+      };
+      try {
+        const pending: Promise<unknown>[] = [];
+        self.dispatchEvent(Object.assign(new Event("push"), {
+          data: { json: () => ({ title: "Local test reminder" }) },
+          waitUntil: (work: Promise<unknown>) => pending.push(work),
+        }));
+        await Promise.all(pending);
+        return { handled: pending.length > 0, calls };
+      } finally {
+        registration.showNotification = original;
+      }
+    });
+
+    await tap(beginButton(page));
+    await expect.poll(suppressed).toBe(true);
+    expect(await display()).toEqual({ handled: true, calls: [] });
+    await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
+    await expect.poll(suppressed).toBe(false);
+    expect(await display()).toEqual({ handled: true, calls: [{ title: "Local test reminder", url: "/app" }] });
   });
 });

@@ -438,6 +438,7 @@ public actor APIClient {
     public func reportSessionNotificationState(
         active: Bool,
         sessionKey: String? = nil,
+        expectedFinish: Date? = nil,
         expectedOwnerAccountId: String
     ) async throws {
         if uiTestAPIStore != nil {
@@ -449,7 +450,7 @@ public actor APIClient {
         // `makeRequest` loaded the token; skip if the owner changed while it did.
         guard CredentialOwner.shared.isCurrent(owner) else { return }
         request.httpBody = try JSONEncoder().encode(
-            SessionNotificationStateRequest(active: active, sessionKey: sessionKey)
+            SessionNotificationStateRequest(active: active, sessionKey: sessionKey, expectedFinish: expectedFinish)
         )
         _ = try await executeRaw(request)
     }

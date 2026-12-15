@@ -40,6 +40,9 @@ struct NotificationsSettingsView: View {
                 }
                 .disabled(!notificationPrefs.pushEnabled || notificationPrefs.isSaving)
 
+                // Focus guidance is useful even with app notifications disabled.
+                SessionFocusGuide()
+
                 if let error = notificationPrefs.errorMessage {
                     Text(error)
                         .font(SPFont.mono(11))
@@ -368,10 +371,10 @@ struct NotificationsSettingsView: View {
             }
         )) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Silence during sessions")
+                Text("Silence Still Point reminders during sessions")
                     .font(SPFont.mono(13))
                     .foregroundStyle(Color(SPColor.fg))
-                Text("Hold notifications while a sit is in progress")
+                Text("This leaves timer cues unchanged. Reminders can get through if you’re offline or iOS suspends the app. Calls, messages and other apps follow your iPhone settings.")
                     .font(SPFont.serif(13, weight: .light))
                     .foregroundStyle(Color(SPColor.fg4))
             }
@@ -379,5 +382,30 @@ struct NotificationsSettingsView: View {
         .tint(SPColor.green)
         .disabled(notificationPrefs.isSaving)
         .accessibilityIdentifier("notifications.suppressDuringSessionToggle")
+    }
+}
+
+/// #1298: guidance only. No Focus access or changes to system settings.
+struct SessionFocusGuide: View {
+    var body: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: SPSpacing.s2) {
+                Text("Still Point can hold its own reminders while you sit. It cannot silence calls, messages or other apps.")
+                Text("For fewer interruptions, create a separate Focus in iPhone Settings → Focus. Under People and Apps, choose Allow Notifications From and leave both lists empty.")
+                Text("Allow calls only from the empty list. Check that Favorites aren’t allowed. Turn off repeated calls, Time Sensitive Notifications and Intelligent Breakthrough & Silencing where available.")
+                Text("Allowed contacts and Emergency Bypass can still interrupt. Leave emergency settings in place. Turn the Focus on in Control Center before your sit, then restore your previous Focus when you finish or stop early.")
+                Link("Apple’s Focus guide", destination: URL(string: "https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios")!)
+            }
+            .font(.subheadline)
+            .foregroundStyle(SPColor.fg2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, SPSpacing.s1)
+
+        } label: {
+            Text("Reduce interruptions with Focus")
+                .frame(minHeight: 44)
+        }
+        .tint(SPColor.fg2)
+        .accessibilityIdentifier("session.focusGuide")
     }
 }

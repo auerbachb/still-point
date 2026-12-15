@@ -96,10 +96,32 @@ resolve_test_target() {
   # The test target and class are both named StillPointAppUITests.
   # Smoke runs the full Begin -> Session -> Complete -> History golden path
   # (the test that would have caught issue #250 if the runner had actually
-  # been executing tests). Critical runs the full UI test class.
+  # been executing tests). Critical runs a curated subset. Manual lanes cover additional flows.
   case "$1" in
     smoke)
       echo "StillPointAppUITests/StillPointAppUITests/testLaunchLoginCompleteSessionAndHistoryPersistence"
+      ;;
+    timer)
+      echo "StillPointAppUITests/StillPointAppUITests/testSessionOptionsStayReachableForShortAndExtendedSits"
+      echo "StillPointAppUITests/StillPointAppUITests/testSessionLockChoicesPersistAndExplainHapticAndFocus"
+      echo "StillPointAppUITests/StillPointAppUITests/testLongSitShowsFinalBlocksAndHapticSettingsWithoutScrolling"
+      echo "StillPointAppUITests/StillPointAppUITests/testSandTimerToggleKeepsTimerLabelAndMinimalViewDigits"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue1201_minimalViewHidesEverythingThenRestoresSavedLayout"
+      echo "StillPointAppUITests/StillPointAppUITests/testFocusGameBootsIntoGridWithEndReachable"
+      echo "StillPointAppUITests/DynamicTypeReflowUITests/testSessionControlsStayReachableAtLargestAccessibilitySize"
+      echo "StillPointAppUITests/DynamicTypeReflowUITests/testFinalMinuteLabelIsFullyVisibleAtDefaultSize"
+      ;;
+    account)
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue1059_sameAccountForegroundKeepsTheSitRunning"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue1068_differentAccountForegroundClosesThePreviousSit"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue1076_combineHappyPathCreditsBothTracksAndShowsCombinedInHistory"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue1076_combinedSitFinishedOfflineQueuesThenSyncsOnceOnReconnect"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue754_recoveryBadgeAndDurationSurviveASettingsToggle"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue949_focusHistoryRowsShowCategoryLabelsInSessionBuildup"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue949_listeningRowWrapsToTwoLinesAndLongFocusBarIsCapped"
+      echo "StillPointAppUITests/StillPointAppUITests/testIssue1204_businessClockDecidesTheCreditedDayAtMidnightAndSixAm"
+      echo "StillPointAppUITests/StillPointAppUITests/testAphorismsToggleResyncsWhenHeldReadAdoptsSecondAccount"
+      echo "StillPointAppUITests/StillPointAppUITests/testPendingSyncCompletionHidesMoodAndReturnsOnFirstTap"
       ;;
     critical)
       echo "StillPointAppUITests/StillPointAppUITests/testAccountDeletionFlow"

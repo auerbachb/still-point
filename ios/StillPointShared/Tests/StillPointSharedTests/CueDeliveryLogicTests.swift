@@ -7,6 +7,40 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
 
     private let second: UInt64 = 1_000_000_000
 
+    @Test func spokenSecondExpiresAcrossDecodeDelayOrScreenLock() {
+        let sample = ContinuousClock.now
+        let deadline = CueDeliveryLogic.spokenSecondDeadline(
+            measuredAt: sample, remaining: 60, spokenSecond: 60, timerMultiplier: 1
+        )
+        #expect(sample.advanced(by: .nanoseconds(999_999_999)) < deadline)
+        #expect(sample.advanced(by: .seconds(1)) == deadline)
+        #expect(sample.advanced(by: .seconds(60)) > deadline)
+    }
+
+    @Test func wakingLateInASecondDoesNotGiveVoiceAnotherFullSecond() throws {
+        let sample = ContinuousClock.now
+        let voice = prefs(voice: true)
+        let wake = advance(121.92, total: 180, prefs: voice)
+        let second = try #require(wake.effects.voiceCountdownSecond)
+        #expect(second == 59)
+        let deadline = CueDeliveryLogic.spokenSecondDeadline(
+            measuredAt: sample, remaining: 180 - wake.elapsed, spokenSecond: second, timerMultiplier: 1
+        )
+        #expect(sample.advanced(by: .milliseconds(79)) < deadline)
+        #expect(sample.advanced(by: .milliseconds(81)) > deadline)
+        let afterRestart = advance(122.12, total: 180, prefs: voice, cursor: wake.cursor)
+        #expect(afterRestart.effects.voiceCountdownSecond == 58)
+        #expect(sample.advanced(by: .milliseconds(200)) > deadline)
+    }
+
+    @Test func finalSpokenSecondExpiresAtTheFinishEvenOnAnAcceleratedTimer() {
+        let sample = ContinuousClock.now
+        let deadline = CueDeliveryLogic.spokenSecondDeadline(
+            measuredAt: sample, remaining: 0.25, spokenSecond: 1, timerMultiplier: 2
+        )
+        #expect(deadline == sample.advanced(by: .milliseconds(125)))
+    }
+
     // MARK: - The tick loop's minute bell
 
     @Test func testABellOwedOnTimeStillStrikes() {
@@ -74,8 +108,8 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
     }
 
     /// The app slept through the end and the first tick back is past the
-    /// budget: the end sound is dropped, the end buzz and the completion land.
-    @Test func testALateEndSoundIsDroppedButTheSitStillEnds() {
+    /// budget. Save the sit without any late sound or vibration (#1297).
+    @Test func testLateEndCuesAreDroppedButTheSitStillEnds() {
         let outcome = advance(
             300 + CueDeliveryLogic.maxLatenessSeconds + 0.01,
             total: 300,
@@ -84,7 +118,7 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
         #expect(outcome.completedNaturally)
         #expect(outcome.elapsed == 300)
         #expect(!outcome.effects.playCompletion)
-        #expect(outcome.effects.haptic == .sessionEnd)
+        #expect(outcome.effects.haptic == nil)
 
         let tick = advance(300 + CueDeliveryLogic.maxLatenessSeconds + 0.01,
                            total: 300, prefs: prefs(tick: true, completion: true))

@@ -27,6 +27,12 @@
 /// take no check ID, so they ask only the generation question, through
 /// ``ownsLocalLinks(startedAtGeneration:liveGeneration:)``.
 public enum AuthCheckOwnership {
+    /// Only drain the account's queue once its post-upload refresh can run.
+    /// The newest launch check owns the flush while a route reset is pending.
+    public static func queueOwner(userID: String?, onAuthScreen: Bool, awaitingRoute: Bool) -> String? {
+        onAuthScreen || awaitingRoute ? nil : userID
+    }
+
     /// `true` while the check that took `checkID` is still the newest one and the
     /// account it adopted is still the live one.
     ///

@@ -38,6 +38,20 @@ public enum CueDeliveryLogic {
         now - dueAt <= maxLatenessSeconds
     }
 
+    /// The digits round up, so "59" expires at 58.0 remaining. A wake or
+    /// resume at 58.08 leaves only 80 ms to start it. Anchor the deadline to
+    /// the timer sample on a clock that keeps counting during sleep.
+    public static func spokenSecondDeadline(
+        measuredAt: ContinuousClock.Instant,
+        remaining: Double,
+        spokenSecond: Int,
+        timerMultiplier: Double
+    ) -> ContinuousClock.Instant {
+        let timeLeft = remaining - (Double(spokenSecond) - 1)
+        guard timeLeft > 0, timeLeft <= 1, timerMultiplier > 0 else { return measuredAt }
+        return measuredAt.advanced(by: .seconds(timeLeft / timerMultiplier))
+    }
+
     /// Whether a synthesized sound may render audio on this render callback.
     ///
     /// - Parameters:

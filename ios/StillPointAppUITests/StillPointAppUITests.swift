@@ -921,7 +921,7 @@ final class StillPointAppUITests: XCTestCase {
 
         let toggle = app.switches["settings.aphorismsToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 8), "Aphorisms toggle did not appear")
-        scrollElementIntoVisibleFrame(toggle, in: app, maxSwipes: 6)
+        scrollElementAboveTabBar(toggle, in: app)
         XCTAssertEqual(toggle.value as? String, "0", "The first account starts with Aphorisms off")
 
         // Background arms the hold; coming back runs the scene-activation check, whose
@@ -937,6 +937,15 @@ final class StillPointAppUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1", "The tap did not turn Aphorisms on")
         XCTAssertFalse(toggle.isEnabled, "The save was not waiting behind the held read")
 
+        // #916: the account switch rebuilds the tabs and selects Home. The
+        // root route is already "home" on Settings, so wait for Home's own
+        // Begin button before opening the replacement account's Settings.
+        XCTAssertTrue(
+            app.buttons["home.beginButton"].waitForExistence(timeout: holdSeconds + 15),
+            "Replacing the account did not return to the Home tab"
+        )
+        XCTAssertEqual(requestCount.value as? String, "0", "The old account's save escaped the queue")
+        openSettings(in: app)
         let adopted = XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(
                 predicate: NSPredicate(format: "label == %@", "ios_second"),
@@ -945,6 +954,8 @@ final class StillPointAppUITests: XCTestCase {
             timeout: holdSeconds + 15
         )
         XCTAssertEqual(adopted, .completed, "The held read did not adopt the second account")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 8), "Missing Aphorisms for the second account")
+        scrollElementAboveTabBar(toggle, in: app)
         let reenabled = XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: toggle)],
             timeout: 10

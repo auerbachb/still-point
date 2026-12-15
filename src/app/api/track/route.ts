@@ -14,6 +14,7 @@ const RETURN_FIELDS = {
   currentDay: users.currentDay,
   aphorismsEnabled: users.aphorismsEnabled,
   attentionTrackingEnabled: users.attentionTrackingEnabled,
+  ambientSoundEnabled: users.ambientSoundEnabled,
   recoveryTargetDay: users.recoveryTargetDay,
   recoveryCurrentStep: users.recoveryCurrentStep,
   recoveryTotalSteps: users.recoveryTotalSteps,
