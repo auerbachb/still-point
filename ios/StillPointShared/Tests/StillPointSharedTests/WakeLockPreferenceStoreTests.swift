@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import StillPointShared
 
@@ -93,6 +94,22 @@ extension WakeLockSerializedSuites {
         }
 
         // MARK: - Multi-window
+
+        // Reading defaults again would miss a broken Observation link. Track
+        // each window independently before changing the preference once.
+        @Test func testChangingThePreferenceInvalidatesBothWindowReaders() async {
+            let store = WakeLockPreferenceStore.shared
+            await confirmation("both wake-lock toggles invalidated", expectedCount: 2) { invalidated in
+                for _ in 0..<2 {
+                    withObservationTracking {
+                        _ = store.isEnabled
+                    } onChange: {
+                        invalidated()
+                    }
+                }
+                store.setEnabled(false)
+            }
+        }
 
         /// The scenario from the issue: two scenes, each with its own `AppViewModel`,
         /// both reading the shared store. A change made through one is visible to the
