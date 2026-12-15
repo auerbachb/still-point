@@ -180,6 +180,8 @@ export default function DeleteAccountPage() {
           This page provides direct web access to Still Point account deletion.
         </p>
         <DeleteAccountSection
+          key={user.id}
+          ownerId={user.id}
           onDeleted={async () => {
             try {
               await api.logout();

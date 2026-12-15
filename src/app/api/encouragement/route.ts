@@ -16,8 +16,8 @@ const errors = { logError: (label: string) => console.error(`${label} failed`) }
 export const GET = withApiHandler("Encouragement status", async () => {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
-  if (!encouragementConfig()) return json({ configured: false });
   const ownerId = auth.user.userId;
+  if (!encouragementConfig()) return json({ configured: false, ownerId });
   const [row] = await db.select({ attempts: usage.attempts }).from(usage)
     .where(and(eq(usage.userId, ownerId), eq(usage.usageDate, today())));
   return json({ configured: true, ownerId, remaining: PREVIEWS_PER_DAY - (row?.attempts ?? 0) });

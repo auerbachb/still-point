@@ -44,7 +44,9 @@ export function EncouragementButtons({ ownerId }: { ownerId: string }) {
 }
 
 export function EncouragementSettings({ ownerId }: { ownerId: string }) {
-  return useClipOwner(ownerId) ? <ClipSettings key={ownerId} ownerId={ownerId} /> : null;
+  const [stale, setStale] = useState(false);
+  return useClipOwner(ownerId) && !stale
+    ? <ClipSettings key={ownerId} ownerId={ownerId} setStale={setStale} /> : null;
 }
 
 // Separate from session cues. At most one active object URL, even if a
@@ -95,13 +97,13 @@ function ClipButtons({ ownerId }: { ownerId: string }) {
     void localClips(ownerId).then(setClips).catch(() => {});
   }, [ownerId]);
   if (!clips.length) return null;
-  return <div role="group" aria-label="Encouragement" style={{ ...row, marginTop: 12 }}>
+  return <div role="group" data-no-space-distraction aria-label="Encouragement" style={{ ...row, marginTop: 12 }}>
     {clips.map(player.control)}
     {player.error}
   </div>;
 }
 
-function ClipSettings({ ownerId }: { ownerId: string }) {
+function ClipSettings({ ownerId, setStale }: { ownerId: string; setStale: (value: boolean) => void }) {
   const [clips, setClips] = useState<Clip[]>();
   const [remaining, setRemaining] = useState<number>();
   const [message, setMessage] = useState("");
@@ -110,7 +112,6 @@ function ClipSettings({ ownerId }: { ownerId: string }) {
   const [preview, setPreview] = useState<Clip>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [stale, setStale] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const player = usePlayer(ownerId);
 
@@ -123,14 +124,14 @@ function ClipSettings({ ownerId }: { ownerId: string }) {
         return response.ok ? response.json() : null;
       })
       .then(data => {
-        if (data?.configured && data.ownerId !== ownerId) setStale(true);
+        if (data && data.ownerId !== ownerId) setStale(true);
         else if (data?.configured) setRemaining(data.remaining);
       }).catch(() => {});
     return () => {
       controller.abort();
       pending.current?.abort();
     };
-  }, [ownerId]);
+  }, [ownerId, setStale]);
 
   async function generate() {
     if (!consent || !remaining || pending.current || loadCachedUser()?.id !== ownerId) return;
@@ -194,7 +195,7 @@ function ClipSettings({ ownerId }: { ownerId: string }) {
     }
   }
 
-  if (stale || !clips || (remaining === undefined && !clips.length)) return null;
+  if (!clips || (remaining === undefined && !clips.length)) return null;
   return (
     <section aria-label="Encouragement clips" style={{ display: "grid", gap: 12, padding: 16, borderRadius: 10, background: "var(--surface-1)" }}>
       <strong>Encouragement clips · {clips.length}/{MAX_CLIPS}</strong>

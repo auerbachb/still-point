@@ -230,9 +230,10 @@ export const api = {
   logout: () =>
     request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
 
-  deleteAccount: () =>
+  deleteAccount: (ownerId: string) =>
     request<{ ok: boolean }>("/api/account", {
       method: "DELETE",
+      headers: { "X-Expected-User-Id": ownerId },
       credentials: "include",
     }),
 

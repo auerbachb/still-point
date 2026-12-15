@@ -45,7 +45,7 @@ test("rejects invalid input, stale account, missing consent, configuration and a
   }
   expect((await POST(request({ ownerId: "another-account" }))).status).toBe(409);
   vi.stubEnv("ENCOURAGEMENT_VOICE_ID", "../other");
-  expect(await (await GET()).json()).toEqual({ configured: false });
+  expect(await (await GET()).json()).toEqual({ configured: false, ownerId });
   expect((await POST(request())).status).toBe(503);
   getCurrentUser.mockResolvedValue(null);
   expect((await GET()).status).toBe(401);
@@ -57,7 +57,7 @@ test("rejects invalid input, stale account, missing consent, configuration and a
 test("keys alone never enable a provider call or spend a quota slot", async () => {
   for (const enabled of [undefined, "false", "1"]) {
     vi.stubEnv("ENCOURAGEMENT_ENABLED", enabled);
-    expect(await (await GET()).json()).toEqual({ configured: false });
+    expect(await (await GET()).json()).toEqual({ configured: false, ownerId });
     expect((await POST(request())).status).toBe(503);
   }
   expect(fetchMock).not.toHaveBeenCalled();
