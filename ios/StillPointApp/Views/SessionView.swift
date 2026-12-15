@@ -1271,8 +1271,18 @@ struct SessionView: View {
         ) { vm.toggleSound(\.chime) }
     }
 
+    @ViewBuilder
     private var endToggle: some View {
-        soundToggle("end", isOn: vm.soundPrefs.completion) { vm.toggleSound(\.completion) }
+        if CueModeLogic.sessionSoundsApply(to: vm.soundPrefs) {
+            soundToggle("end", isOn: vm.soundPrefs.completion) { vm.toggleSound(\.completion) }
+        } else {
+            Text("Ends with vibration only")
+                .font(SPFont.mono(11))
+                .foregroundStyle(Color(SPColor.fg2))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("session.endVibration")
+        }
     }
 
     /// #668: a real pill button rather than a bare word.
