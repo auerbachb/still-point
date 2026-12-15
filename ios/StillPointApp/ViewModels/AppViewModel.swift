@@ -18,8 +18,8 @@ import StillPointShared
 /// invite consume) and `WidgetSyncCoordinator` (`widgetSync`: the widget snapshot
 /// sync and week-history backfill). Each holds a weak reference back and reads the
 /// identity state from here. This file remains the only writer of `authGeneration`
-/// and the only owner of the identity transitions; they call into the coordinators
-/// only to cancel or clear.
+/// and owns the identity transitions. It also tells the widget coordinator
+/// which account can publish across scenes.
 @Observable
 @MainActor
 final class AppViewModel {
@@ -398,6 +398,7 @@ final class AppViewModel {
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
+                widgetSync.adopt(user)
                 currentUser = user
                 CachedIdentityStore.save(user)
                 isOfflineMode = false
@@ -462,6 +463,7 @@ final class AppViewModel {
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
+                widgetSync.adopt(user)
                 currentUser = user
                 isOfflineMode = true
             }

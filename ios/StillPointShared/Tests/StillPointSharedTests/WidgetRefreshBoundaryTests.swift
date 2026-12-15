@@ -96,3 +96,52 @@ struct WidgetRefreshBoundaryTests: WidgetDataTestSupport {
         #expect(widget.streak == 9)
     }
 }
+
+struct WidgetForegroundOwnerTests {
+    @Test func switchedAccountBlocksStaleSceneEvenBeforeNewSnapshot() {
+        var owner = WidgetForegroundOwner()
+        let credentials = CredentialOwner()
+        credentials.publish(accountId: "A")
+        owner.adopt("A", replacing: nil, credentials: credentials.snapshot)
+        #expect(owner.permits("A", credentials: credentials.snapshot))
+
+        // The shared token goes before the sign-out UI finishes.
+        credentials.invalidate()
+        #expect(!owner.permits("A", credentials: credentials.snapshot))
+        // Window B has credentials but has not written a widget yet.
+        credentials.publish(accountId: "B")
+        #expect(!owner.permits("A", credentials: credentials.snapshot))
+        owner.adopt("B", replacing: nil, credentials: credentials.snapshot)
+        owner.adopt("A", replacing: "A", credentials: credentials.snapshot)
+        #expect(!owner.permits("A", credentials: credentials.snapshot))
+        #expect(owner.permits("B", credentials: credentials.snapshot))
+    }
+
+    @Test func clearedIdentityBlocksLateSceneUntilSignIn() {
+        var owner = WidgetForegroundOwner()
+        let credentials = CredentialOwner()
+        credentials.publish(accountId: "A")
+        owner.adopt("A", replacing: nil, credentials: credentials.snapshot)
+        owner.clear()
+        // An auth rejection can clear the identity before the token goes.
+        #expect(!owner.permits("A", credentials: credentials.snapshot))
+        credentials.invalidate()
+        owner.adopt("A", replacing: "A", credentials: credentials.snapshot)
+        #expect(!owner.permits("A", credentials: credentials.snapshot))
+        credentials.publish(accountId: "A")
+        owner.adopt("A", replacing: nil, credentials: credentials.snapshot)
+        #expect(owner.permits("A", credentials: credentials.snapshot))
+    }
+
+    @Test func offlineLaunchAndReconnectNeedNoSecondIdentityCacheRead() {
+        var owner = WidgetForegroundOwner()
+        let credentials = CredentialOwner()
+        owner.adopt("A", replacing: nil, credentials: credentials.snapshot)
+        #expect(owner.permits("A", credentials: credentials.snapshot))
+        #expect(!owner.permits("B", credentials: credentials.snapshot))
+        credentials.confirm(accountId: "A", ifStillCurrent: credentials.snapshot)
+        #expect(owner.permits("A", credentials: credentials.snapshot))
+        owner.adopt("B", replacing: "A", credentials: credentials.snapshot)
+        #expect(owner.permits("A", credentials: credentials.snapshot))
+    }
+}

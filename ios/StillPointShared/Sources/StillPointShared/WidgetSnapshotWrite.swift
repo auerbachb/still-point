@@ -222,3 +222,36 @@ extension WidgetDataStore {
         return (max(late.serverStreak ?? 0, newer.serverStreak ?? 0), lateDate)
     }
 }
+
+/// #1068: a scene can retain its own user long after another window has
+/// switched accounts. The app keeps one of these on the main actor, separate
+/// from the persisted identity, which can be temporarily unavailable.
+public struct WidgetForegroundOwner: Sendable {
+    private var accountID: String?
+    private var adoptedGeneration = 0
+
+    public init() {}
+
+    /// A real adoption, including an offline launch, establishes the writer.
+    /// A same-account settings response from an old window cannot reclaim it.
+    public mutating func adopt(_ incoming: String, replacing previous: String?, credentials: CredentialOwner.Snapshot) {
+        guard previous != incoming,
+              credentials.accountId == nil || credentials.accountId == incoming else { return }
+        accountID = incoming
+        adoptedGeneration = credentials.generation
+    }
+
+    public mutating func clear() {
+        accountID = nil
+    }
+
+    /// The token can change before the adopting window gets its main-actor
+    /// turn. Reject that mismatch too. Offline cold starts have no token owner.
+    public func permits(_ userID: String, credentials: CredentialOwner.Snapshot) -> Bool {
+        guard accountID == userID else { return false }
+        if let current = credentials.accountId { return current == userID }
+        // Logout invalidates the token before the sign-out UI finishes.
+        // An unknown owner is valid only for the original offline adoption.
+        return credentials.generation == adoptedGeneration
+    }
+}

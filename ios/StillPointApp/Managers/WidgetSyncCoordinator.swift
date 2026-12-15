@@ -14,6 +14,10 @@ import StillPointShared
 /// also runs with an instance of its own (#663).
 @MainActor
 final class WidgetSyncCoordinator {
+    /// Shared across WindowGroup scenes. An authoritative sign-out revokes
+    /// all of them even if an old scene still has a valid-looking snapshot.
+    private static var foregroundOwner = WidgetForegroundOwner()
+
     /// Weak: `AppViewModel` owns this coordinator.
     private weak var owner: AppViewModel?
 
@@ -26,6 +30,19 @@ final class WidgetSyncCoordinator {
         self.owner = owner
     }
 
+    /// Called during account adoption, before replacing the scene's user.
+    func adopt(_ user: UserDTO) {
+        Self.foregroundOwner.adopt(
+            user.id, replacing: owner?.currentUser?.id, credentials: CredentialOwner.shared.snapshot
+        )
+    }
+
+    private var activeUser: UserDTO? {
+        guard let user = owner?.currentUser,
+              Self.foregroundOwner.permits(user.id, credentials: CredentialOwner.shared.snapshot) else { return nil }
+        return user
+    }
+
     /// Drop the in-flight backfill and clear its marker, so the next refresh refetches.
     func cancelHistoryRefresh() {
         history.cancel()
@@ -35,6 +52,9 @@ final class WidgetSyncCoordinator {
     /// No network call. See `AppViewModel.syncWidgetData(signedOutCause:)`.
     func syncWidgetData(signedOutCause: WidgetDataStore.SignedOutCause) {
         guard let owner else { return }
+        // A stale signed-in scene is not a sign-out. It must neither save
+        // over the new account nor clear that account's snapshot.
+        if owner.currentUser != nil && activeUser == nil { return }
         // Read site for all five flags, and the one every write path funnels
         // through — including the network-free `markPracticeDoneToday` that can
         // reach here first on a sit just after local midnight.
@@ -61,6 +81,7 @@ final class WidgetSyncCoordinator {
         if snapshot.isLoggedIn {
             WidgetDataStore.save(snapshot)
         } else if WidgetDataStore.shouldClearStoredSnapshot(on: signedOutCause) {
+            Self.foregroundOwner.clear()
             WidgetDataStore.clear()
             // #671: the next sign-in must re-backfill the week. Without this the
             // once-per-account-per-day throttle would suppress the fetch for the
@@ -80,7 +101,8 @@ final class WidgetSyncCoordinator {
     /// `AppViewModel.refreshWidgetWeekHistory()`.
     func refreshWidgetWeekHistory() {
         history.refresh(
-            currentUser: { [weak self] in self?.owner?.currentUser },
+            // Checked before and after the network round trip.
+            currentUser: { [weak self] in self?.activeUser },
             // The Home badge, read once the fetch lands. The background refresh
             // has no badge and reads the same fact from the fetched sessions.
             primaryDoneToday: { [weak self] _, _ in self?.owner?.primaryDoneToday ?? false },
