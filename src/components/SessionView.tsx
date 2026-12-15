@@ -37,6 +37,7 @@ import { SessionEndControls } from "./session/SessionEndControls";
 import { SessionExtendButtons } from "./session/SessionExtendButtons";
 import { SessionHoldControls } from "./session/SessionHoldControls";
 import { SessionMindStateStatus, type SessionMindState } from "./session/SessionMindStateStatus";
+import { EncouragementButtons } from "./Encouragement";
 import { SessionSoundControls } from "./session/SessionSoundControls";
 import { minimalExitButtonStyle, mono } from "./session/sessionViewStyles";
 
@@ -49,6 +50,7 @@ const NO_RECOVERY: RecoveryFields = {
 };
 
 type SessionViewProps = {
+  ownerId?: string;
   currentDay: number;
   recovery?: RecoveryFields;
   sessionType?: SessionType;
@@ -100,6 +102,7 @@ type SessionViewProps = {
 };
 
 export function SessionView({
+  ownerId,
   currentDay,
   recovery = NO_RECOVERY,
   sessionType = "standard",
@@ -736,6 +739,10 @@ export function SessionView({
             onEndEarly={handleEndEarly}
             onAbandon={handleAbandon}
           />
+        )}
+
+        {ownerId && isActive && !sessionFinished && !showPostDistractionCapture && !showGuidedExercise && (
+          <EncouragementButtons key={ownerId} ownerId={ownerId} />
         )}
 
         {audioBlocked && (

@@ -275,6 +275,8 @@ export function handleMockApiRequest(
     return json(200, { board });
   }
 
+  if (pathname === "/api/encouragement" && method === "GET") return json(200, { configured: false });
+
   if (pathname === "/api/journal/insights" && method === "GET") return json(200, { configured: false });
 
   if (pathname === "/api/thoughts" && method === "GET") {

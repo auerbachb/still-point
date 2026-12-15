@@ -691,6 +691,7 @@ export default function StillPoint() {
       {/* Transient overlays take precedence over the active tab. */}
       {overlay === "session" && (
         <SessionView
+          ownerId={user.id}
           // #240: the second track uses its own day counter and has no recovery ramp.
           currentDay={activeTrack === "second" ? (user.secondTrackDay ?? 1) : user.currentDay}
           recovery={activeTrack === "second" ? NO_RECOVERY : userRecovery}

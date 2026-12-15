@@ -2,6 +2,8 @@
 
 import { TIMER_DISPLAY_MODES, loadTimerDisplayMode, saveTimerDisplayMode, type TimerDisplayMode } from "@/lib/timerDisplayMode";
 
+import { EncouragementSettings } from "./Encouragement";
+import { localClips } from "@/lib/encouragement-store";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
@@ -615,6 +617,8 @@ export function SettingsView({
           </button>
         </div>
 
+        <EncouragementSettings key={user.id} ownerId={user.id} />
+
         {/* #75: Session screen group. Minimal view (#669) overrides these on the session screen. */}
         <div role="group" aria-labelledby="session-screen-heading" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <div
@@ -871,6 +875,7 @@ export function SettingsView({
 
         <DeleteAccountSection
           onDeleted={async () => {
+            void localClips(user.id, "clear").catch(() => {});
             try {
               await api.logout();
             } catch {
