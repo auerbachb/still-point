@@ -879,6 +879,58 @@ extension StillPointAppUITests {
         XCTAssertFalse(indication.exists)
     }
 
+    /// #1294 and #1295 cover a Quick minute and an extended sit with
+    /// tracking unlocked. The long grid may scroll, but the cue control
+    /// must stay in view in both orientations and while the grid moves.
+    @MainActor
+    func testSessionOptionsStayReachableForShortAndExtendedSits() throws {
+        for seconds in [60, 2400] {
+            let app = makeApp(seedAuthenticated: true, resetStore: true,
+                              sessionSeconds: seconds, timerMultiplier: 0.1,
+                              forceStartSession: true)
+            if seconds == 2400 { app.launchEnvironment["SP_UI_TEST_SNAPSHOT_SEED"] = "1" }
+            app.launch()
+            waitForRoot("session", in: app, failureMessage: "Expected a running sit")
+            let sound = app.buttons["session.soundSettings"]
+            XCTAssertTrue(sound.waitForExistence(timeout: 8))
+            XCTAssertTrue(sound.isHittable)
+            let timer = app.scrollViews["session.timerScrollArea"]
+            let last = app.staticTexts["60s"].firstMatch
+            if seconds == 2400 {
+                let hold = app.descendants(matching: .any)["session.lightDistractionHoldButton"].firstMatch
+                XCTAssertTrue(hold.waitForExistence(timeout: 8))
+                XCTAssertTrue(hold.isHittable)
+                for _ in 0..<4 where !last.exists || !last.isHittable || last.frame.maxY > timer.frame.maxY + 0.5 {
+                    timer.swipeUp()
+                }
+            }
+            XCTAssertTrue(last.waitForExistence(timeout: 8))
+            XCTAssertTrue(last.isHittable)
+            XCTAssertLessThanOrEqual(last.frame.maxY, timer.frame.maxY + 0.5)
+            XCTAssertTrue(sound.isHittable)
+            attachScreenshot("timer-portrait-\(seconds)", of: app)
+            sound.tap()
+            let haptic = app.buttons["Haptic"].firstMatch
+            XCTAssertTrue(haptic.waitForExistence(timeout: 8))
+            haptic.tap()
+            XCTAssertTrue(app.staticTexts["session.endVibration"].waitForExistence(timeout: 5))
+            app.buttons["session.soundDone"].tap()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let landscape = XCTNSPredicateExpectation(
+                predicate: NSPredicate { window, _ in
+                    guard let window = window as? XCUIElement else { return false }
+                    return window.frame.width > window.frame.height
+                }, object: app.windows.firstMatch
+            )
+            XCTAssertEqual(XCTWaiter().wait(for: [landscape], timeout: 8), .completed)
+            XCTAssertTrue(sound.isHittable)
+            XCTAssertEqual(sound.value as? String, "Haptic")
+            attachScreenshot("timer-landscape-\(seconds)", of: app)
+            XCUIDevice.shared.ensurePortraitOrientation()
+            terminateAppReliably(app)
+        }
+    }
+
     /// #1297 / #1298. Covers choices and warnings, never device delivery.
     @MainActor
     func testSessionLockChoicesPersistAndExplainHapticAndFocus() throws {

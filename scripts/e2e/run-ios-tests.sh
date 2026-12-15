@@ -102,6 +102,7 @@ resolve_test_target() {
       echo "StillPointAppUITests/StillPointAppUITests/testLaunchLoginCompleteSessionAndHistoryPersistence"
       ;;
     timer)
+      echo "StillPointAppUITests/StillPointAppUITests/testSessionOptionsStayReachableForShortAndExtendedSits"
       echo "StillPointAppUITests/StillPointAppUITests/testSessionLockChoicesPersistAndExplainHapticAndFocus"
       echo "StillPointAppUITests/StillPointAppUITests/testLongSitShowsFinalBlocksAndHapticSettingsWithoutScrolling"
       echo "StillPointAppUITests/StillPointAppUITests/testSandTimerToggleKeepsTimerLabelAndMinimalViewDigits"

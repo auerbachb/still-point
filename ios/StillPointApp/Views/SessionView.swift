@@ -431,7 +431,7 @@ struct SessionView: View {
                 vm.userInteracted()
                 showingSoundSettings = true
             } label: {
-                optionLabel("Sound & vibration", value: cue + " · Screen lock")
+                optionLabel("Sound & vibration", value: cue)
             }
             .accessibilityLabel("Sound & vibration")
             .accessibilityValue(cue)
