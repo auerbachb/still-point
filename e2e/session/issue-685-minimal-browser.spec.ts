@@ -75,3 +75,26 @@ test("a refused preference write still toggles the live sit", async ({ page, ens
   await expect(page.locator('[data-session-view-mode="full"]')).toBeVisible();
   await collapse(page);
 });
+
+test("holding the timer opens note capture and saving keeps the session minimal", async ({ page, ensureLoggedIn, mockApiState }) => {
+  await ensureLoggedIn();
+  await tap(page.getByRole("button", { name: "Begin", exact: true }));
+  await collapse(page);
+  const timer = page.locator("[data-session-timer-digits]");
+  await timer.hover();
+  const input = page.getByPlaceholder("thought I need to not forget");
+  await page.mouse.down();
+  try {
+    await expect(input).toBeFocused();
+  } finally {
+    await page.mouse.up();
+  }
+  await input.fill("Note captured while minimal");
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(page.locator(minimal)).toBeVisible();
+  await expect(page.getByRole("button", { name: "show session controls" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
+  await expect.poll(() => mockApiState.thoughts.map(t => t.text)).toEqual(["Note captured while minimal"]);
+});

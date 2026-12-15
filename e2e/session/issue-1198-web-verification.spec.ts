@@ -273,6 +273,23 @@ test.describe("#786 solo enable-local-audio alert", () => {
 });
 
 test.describe("#725 web screen wake lock", () => {
+  test("Settings offers the default-on switch and disabling it applies to the next sit", async ({ page, ensureLoggedIn }) => {
+    await page.addInitScript(STUB_WAKE_LOCK);
+    await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: "settings", exact: true }));
+    const toggle = page.getByRole("button", { name: /keeping screen on during session/i });
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await tap(toggle);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/app");
+    await tap(beginButton(page));
+    const digits = page.locator("[data-session-timer-digits]");
+    await expect(digits).toBeVisible();
+    const first = await digits.textContent();
+    await expect.poll(() => digits.textContent()).not.toBe(first);
+    expect((await wakeState(page)).requests).toEqual([]);
+  });
+
   test("requests a screen wake lock when a solo sit begins", async ({ page, ensureLoggedIn }) => {
     await page.addInitScript(STUB_WAKE_LOCK);
     await ensureLoggedIn();
@@ -369,6 +386,10 @@ test.describe("#725 web screen wake lock", () => {
       delete (Navigator.prototype as unknown as Record<string, unknown>).wakeLock;
     });
     await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: "settings", exact: true }));
+    await expect(page.getByRole("button", { name: /log out/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /keeping screen on during session/i })).toHaveCount(0);
+    await page.goto("/app");
     await tap(beginButton(page));
 
     await expect(page.locator("[data-session-timer-digits]")).toBeVisible();
@@ -436,6 +457,36 @@ test.describe("#688 sound toggle pills @320px", () => {
       expect(tops.length, "two pills and the cue control").toBeGreaterThanOrEqual(3);
       expect(Math.max(...tops) - Math.min(...tops), `pill tops=${tops.join(",")}`).toBeLessThanOrEqual(3);
     }).toPass({ timeout: 8_000 });
+  });
+
+  test("keyboard access to the cue picker and both independent sound toggles", async ({ page, ensureLoggedIn }) => {
+    await ensureLoggedIn();
+    await tap(beginButton(page));
+    const cue = page.getByTestId("session.cueMode");
+    await expect(cue.getByRole("radio")).toHaveCount(3);
+    const selected = cue.locator('[aria-checked="true"]');
+    for (let i = 0; i < 30 && !(await selected.evaluate(el => el === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(selected).toBeFocused();
+    for (const mode of ["haptic", "voice", "tick"]) {
+      await page.keyboard.press("ArrowRight");
+      const radio = cue.getByRole("radio", { name: mode, exact: true });
+      await expect(radio).toBeFocused();
+      await expect(radio).toHaveAttribute("aria-checked", "true");
+    }
+    for (const label of ["chime", "end"]) {
+      const pill = page.locator(`[data-sound-toggle="${label}"]`);
+      await page.keyboard.press("Tab");
+      await expect(pill).toBeFocused();
+      await expect(pill).not.toHaveCSS("outline-style", "none");
+      await expect(pill).not.toHaveCSS("outline-width", "0px");
+      const wasPressed = (await pill.getAttribute("aria-pressed")) === "true";
+      await page.keyboard.press("Enter");
+      await expect(pill).toHaveAttribute("aria-pressed", String(!wasPressed));
+      await page.keyboard.press("Space");
+      await expect(pill).toHaveAttribute("aria-pressed", String(wasPressed));
+    }
   });
 
   test("each pill exposes aria-pressed and flips it on tap", async ({ page, ensureLoggedIn }) => {
