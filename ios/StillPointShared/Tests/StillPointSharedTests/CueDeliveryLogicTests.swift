@@ -7,6 +7,14 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
 
     private let second: UInt64 = 1_000_000_000
 
+    @Test func spokenSecondExpiresAcrossDecodeDelayOrScreenLock() {
+        let request = 5 * second
+        #expect(CueDeliveryLogic.canStartSpokenSecond(requestedAt: request, now: request))
+        #expect(CueDeliveryLogic.canStartSpokenSecond(requestedAt: request, now: request + second - 1))
+        #expect(!CueDeliveryLogic.canStartSpokenSecond(requestedAt: request, now: request + second))
+        #expect(!CueDeliveryLogic.canStartSpokenSecond(requestedAt: request, now: request + 60 * second))
+    }
+
     // MARK: - The tick loop's minute bell
 
     @Test func testABellOwedOnTimeStillStrikes() {

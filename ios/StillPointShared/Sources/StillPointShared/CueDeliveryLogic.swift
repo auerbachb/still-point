@@ -38,6 +38,12 @@ public enum CueDeliveryLogic {
         now - dueAt <= maxLatenessSeconds
     }
 
+    /// A queued number expires at the next second. Use the sleep-aware
+    /// monotonic nanosecond clock. An already playing word may finish normally.
+    public static func canStartSpokenSecond(requestedAt: UInt64, now: UInt64) -> Bool {
+        now <= requestedAt || now - requestedAt < 1_000_000_000
+    }
+
     /// Whether a synthesized sound may render audio on this render callback.
     ///
     /// - Parameters:
