@@ -57,7 +57,7 @@ struct SessionView: View {
     @State private var guidedExerciseVM = GuidedExerciseViewModel()
     // Read once outside secondaryChrome. Switching between its measured and
     // scrolling layouts must not repeatedly drop and reload the clip row.
-    @State private var encouragement: (owner: String, generation: Int, clips: [EncouragementClip])?
+    @State private var encouragement: (session: UUID, generation: Int, clips: [EncouragementClip])?
     /// #1254: at accessibility sizes the hold row stacks and the unlock
     /// explainer scrolls with the other controls instead of pinning.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -201,13 +201,14 @@ struct SessionView: View {
                 },
             including: minimalView ? .all : .subviews
         )
-        .task(id: appVM.authGeneration) {
+        .task(id: EncouragementAccess.shared.session?.id) {
             encouragement = nil
             let generation = appVM.authGeneration
-            guard let owner = appVM.currentUser?.id,
-                  let clips = try? await EncouragementStore.shared.clips(ownerId: owner),
-                  !clips.isEmpty, !Task.isCancelled else { return }
-            encouragement = (owner, generation, clips)
+            guard let session = EncouragementAccess.shared.session, session.isActive,
+                  session.ownerId == appVM.currentUser?.id,
+                  let clips = try? await EncouragementStore.shared.clips(ownerId: session.ownerId),
+                  session.isActive, !clips.isEmpty, !Task.isCancelled else { return }
+            encouragement = (session.id, generation, clips)
         }
         .task(id: MinimalHintTrigger(token: minimalHintToken, introVisible: vm.showIntroOverlay)) {
             guard minimalView, !vm.showIntroOverlay else { return }
@@ -883,7 +884,7 @@ struct SessionView: View {
                 .opacity(secondaryChromeDimmed ? 0.32 : 1)
                 .accessibilityValue(secondaryChromeDimmed ? "dimmed" : "visible")
             // #1290: clips never displace the timer, primary controls or holds.
-            if let encouragement, encouragement.owner == appVM.currentUser?.id,
+            if let encouragement, encouragement.session == EncouragementAccess.shared.session?.id,
                encouragement.generation == appVM.authGeneration, sessionTimerRunning,
                !vm.showGuidedExercise, !vm.showPostDistractionCapture, !vm.showIntroOverlay {
                 EncouragementView(appVM: appVM, sessionClips: encouragement.clips)

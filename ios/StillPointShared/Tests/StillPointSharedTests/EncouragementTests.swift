@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import StillPointShared
 
@@ -35,12 +36,77 @@ struct EncouragementTests {
         }
     }
 
+    @MainActor
+    private func session(_ owner: String) throws -> EncouragementAccess.Session {
+        let access = EncouragementAccess()
+        access.adopt(owner, replacing: nil, credentials: CredentialOwner())
+        return try #require(access.session)
+    }
+
+    @MainActor
+    @Test func logoutInvalidatesBothWindowsAndRejectsQueuedEdits() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = EncouragementStore(directory: dir)
+        let credentials = CredentialOwner()
+        let access = EncouragementAccess()
+        access.adopt("A", replacing: nil, credentials: credentials)
+        let offline = try #require(access.session)
+        #expect(offline.isActive)
+        let clips = try await store.save(session: offline, nickname: "One", audio: Data([1]))
+        let clip = try #require(clips.first)
+        credentials.confirm(accountId: "A", ifStillCurrent: credentials.snapshot)
+        #expect(offline.isActive)
+
+        await confirmation("each window drops its panel", expectedCount: 2) { changed in
+            for _ in 0..<2 {
+                withObservationTracking { _ = access.session } onChange: { changed() }
+            }
+            credentials.invalidate()
+            #expect(!offline.isActive)
+            access.clear()
+        }
+        access.adopt("A", replacing: "A", credentials: credentials)
+        #expect(access.session == nil)
+        credentials.publish(accountId: "A")
+        access.adopt("A", replacing: nil, credentials: credentials)
+        #expect(access.session?.isActive == true)
+        #expect(!offline.isActive)
+        await #expect(throws: CancellationError.self) {
+            try await store.remove(session: offline, id: clip.id)
+        }
+        try await store.clear(ownerId: "A")
+        await #expect(throws: CancellationError.self) {
+            try await store.save(session: offline, nickname: "Late", audio: Data([2]))
+        }
+        #expect(try await store.clips(ownerId: "A").isEmpty)
+    }
+
+    @MainActor
+    @Test func accountReplacementStopsOldSessionAndRejectsStaleAdoption() throws {
+        let credentials = CredentialOwner()
+        let access = EncouragementAccess()
+        credentials.publish(accountId: "A")
+        access.adopt("A", replacing: nil, credentials: credentials)
+        let original = try #require(access.session)
+        credentials.publish(accountId: "B")
+        #expect(!original.isActive)
+        access.adopt("B", replacing: "A", credentials: credentials)
+        access.adopt("A", replacing: nil, credentials: credentials)
+        #expect(access.session?.ownerId == "B")
+        #expect(access.session?.isActive == true)
+        credentials.publish(accountId: "A")
+        #expect(!original.isActive)
+    }
+
     @Test func localClipsSurviveRestartAndRemainIsolated() async throws {
+        let sessionA = try await session("A")
+        let sessionB = try await session("B")
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = EncouragementStore(directory: dir)
         let audio = Data([42])
-        let first = try await store.save(ownerId: "A", nickname: "  Gentle  ", audio: audio)
+        let first = try await store.save(session: sessionA, nickname: "  Gentle  ", audio: audio)
         let id = try #require(first.first?.id)
         #expect(first.first?.nickname == "Gentle")
         let reopened = EncouragementStore(directory: dir)
@@ -49,10 +115,10 @@ struct EncouragementTests {
         #expect(restored.first?.id == id)
         let other = try await store.clips(ownerId: "B")
         #expect(other.isEmpty)
-        _ = try await store.save(ownerId: "B", nickname: "Own", audio: audio)
-        let wrongOwner = try await store.remove(ownerId: "B", id: id)
+        _ = try await store.save(session: sessionB, nickname: "Own", audio: audio)
+        let wrongOwner = try await store.remove(session: sessionB, id: id)
         #expect(wrongOwner.count == 1)
-        let deleted = try await store.remove(ownerId: "A", id: id)
+        let deleted = try await store.remove(session: sessionA, id: id)
         #expect(deleted.isEmpty)
         try await store.clear(ownerId: "B")
         let afterClear = try await reopened.clips(ownerId: "B")
@@ -60,22 +126,23 @@ struct EncouragementTests {
     }
 
     @Test func concurrentSavesRespectThreeSlotsAndDeletionReopensOne() async throws {
+        let sessionA = try await session("A")
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = EncouragementStore(directory: dir)
         let audio = Data([1, 2])
         await withTaskGroup(of: Void.self) { tasks in
             for index in 1...6 {
-                tasks.addTask { _ = try? await store.save(ownerId: "A", nickname: String(index), audio: audio) }
+                tasks.addTask { _ = try? await store.save(session: sessionA, nickname: String(index), audio: audio) }
             }
         }
         let full = try await store.clips(ownerId: "A")
         #expect(full.count == 3)
         let first = try #require(full.first)
-        _ = try await store.remove(ownerId: "A", id: first.id)
-        let blank = try? await store.save(ownerId: "A", nickname: " ", audio: audio)
+        _ = try await store.remove(session: sessionA, id: first.id)
+        let blank = try? await store.save(session: sessionA, nickname: " ", audio: audio)
         #expect(blank == nil)
-        let saved = try await store.save(ownerId: "A", nickname: "Return", audio: audio)
+        let saved = try await store.save(session: sessionA, nickname: "Return", audio: audio)
         #expect(saved.count == 3)
         #expect(saved.last?.nickname == "Return")
     }

@@ -1,5 +1,48 @@
 import CryptoKit
 import Foundation
+import Observation
+import os
+
+/// One clip session per signed-in account across every scene. A scene's own
+/// user can outlive a sign-out in another window. Publish that change to
+/// SwiftUI and revoke queued edits before removing any files.
+@MainActor @Observable
+public final class EncouragementAccess {
+    public static let shared = EncouragementAccess()
+    public private(set) var session: Session?
+
+    public struct Session: Identifiable, Sendable {
+        public let id = UUID()
+        public let ownerId: String
+        fileprivate let credentials: CredentialOwner
+        fileprivate let adopted: CredentialOwner.Snapshot
+        fileprivate let revoked = OSAllocatedUnfairLock(initialState: false)
+
+        public var isActive: Bool {
+            guard !revoked.withLock({ $0 }) else { return false }
+            let current = credentials.snapshot
+            if let confirmed = current.accountId { return confirmed == ownerId }
+            // An offline cold start has an unknown owner. Token invalidation
+            // also gives nil, but changes the generation before logout lands.
+            return current.generation == adopted.generation
+        }
+    }
+
+    public func adopt(_ ownerId: String, replacing previous: String?, credentials: CredentialOwner = .shared) {
+        // Ignore late settings responses from a window still showing the old user.
+        guard previous != ownerId else { return }
+        let adopted = credentials.snapshot
+        guard adopted.accountId == nil || adopted.accountId == ownerId else { return }
+        if session?.ownerId == ownerId, session?.isActive == true { return }
+        clear()
+        session = Session(ownerId: ownerId, credentials: credentials, adopted: adopted)
+    }
+
+    public func clear() {
+        session?.revoked.withLock { $0 = true }
+        session = nil
+    }
+}
 
 public struct EncouragementStatus: Codable, Sendable {
     public let configured: Bool
@@ -82,8 +125,10 @@ public actor EncouragementStore {
         return clips
     }
 
-    public func save(ownerId: String, nickname: String, audio: Data) throws -> [EncouragementClip] {
+    public func save(session: EncouragementAccess.Session, nickname: String, audio: Data) throws -> [EncouragementClip] {
         try Task.checkCancellation()
+        guard session.isActive else { throw CancellationError() }
+        let ownerId = session.ownerId
         let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.utf16.count <= 24 else { throw EncouragementError.invalidName }
         guard EncouragementClip.validAudio(audio) else { throw EncouragementError.invalidAudio }
@@ -94,8 +139,10 @@ public actor EncouragementStore {
         return current
     }
 
-    public func remove(ownerId: String, id: UUID) throws -> [EncouragementClip] {
+    public func remove(session: EncouragementAccess.Session, id: UUID) throws -> [EncouragementClip] {
         try Task.checkCancellation()
+        guard session.isActive else { throw CancellationError() }
+        let ownerId = session.ownerId
         let current = try clips(ownerId: ownerId).filter { $0.id != id }
         if current.isEmpty { try clear(ownerId: ownerId) }
         else { try write(current, ownerId: ownerId) }

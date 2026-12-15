@@ -140,3 +140,5 @@ without saving results, and retained selection/fresh consent after failure.
 mode. It returns a bundled MP3 without contacting a provider. Saved test clips
 use a separate directory cleared by `SP_UI_TEST_RESET_STORE=1`. Relaunching with
 both flags off keeps saved clips available and hides preview creation.
+`SP_UI_TEST_ENCOURAGEMENT=retry` fails the first preview and the following
+status request to exercise offline recovery and renewed consent.

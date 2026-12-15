@@ -49,17 +49,18 @@ struct EncouragementView: View {
     let sessionClips: [EncouragementClip]?
 
     var body: some View {
-        let confirmed = CredentialOwner.shared.snapshot.accountId
-        if let owner = appVM.currentUser?.id, confirmed == nil || confirmed == owner {
-            ClipPanel(appVM: appVM, owner: owner, generation: appVM.authGeneration, sessionClips: sessionClips)
-                .id("\(owner)-\(appVM.authGeneration)")
+        if let session = EncouragementAccess.shared.session, session.isActive,
+           session.ownerId == appVM.currentUser?.id {
+            ClipPanel(appVM: appVM, session: session, generation: appVM.authGeneration, sessionClips: sessionClips)
+                .id("\(session.id)-\(appVM.authGeneration)")
         }
     }
 }
 
 private struct ClipPanel: View {
     let appVM: AppViewModel
-    let owner: String
+    let session: EncouragementAccess.Session
+    private var owner: String { session.ownerId }
     let generation: Int
     let sessionClips: [EncouragementClip]?
 
@@ -67,6 +68,7 @@ private struct ClipPanel: View {
     @State private var player = EncouragementPlayer()
     @State private var clips: [EncouragementClip] = []
     @State private var remaining: Int?
+    @State private var retryStatus = false
     @State private var preview: EncouragementPreview?
     @State private var previewID = UUID()
     @State private var message = ""
@@ -76,17 +78,14 @@ private struct ClipPanel: View {
     @State private var work: Task<Void, Never>?
 
     private var current: Bool {
-        guard appVM.currentUser?.id == owner, appVM.authGeneration == generation else { return false }
-        // Offline launches can have a cached identity but no confirmed credentials.
-        let confirmed = CredentialOwner.shared.snapshot.accountId
-        return confirmed == nil || confirmed == owner
+        appVM.currentUser?.id == owner && appVM.authGeneration == generation && session.isActive
     }
 
     var body: some View {
         VStack(spacing: SPSpacing.s1) {
             if let sessionClips {
                 playbackRow(sessionClips)
-            } else if remaining != nil || !clips.isEmpty {
+            } else if remaining != nil || !clips.isEmpty || problem != nil {
                 editor
                     .padding(SPSpacing.s3)
                     .background(SPColor.surface1, in: RoundedRectangle(cornerRadius: 12))
@@ -107,6 +106,7 @@ private struct ClipPanel: View {
             work = nil
             discard()
             remaining = nil
+            retryStatus = false
             message = ""
             consent = false
         }
@@ -167,9 +167,11 @@ private struct ClipPanel: View {
                     Button("Discard") { discard() }
                 }
                 .buttonStyle(.bordered)
-            } else if let remaining, clips.count < 3 {
-                Text("\(remaining) of 3 previews left today, including failures. Resets at midnight UTC.")
-                    .font(.footnote)
+            } else if clips.count < 3 && (remaining != nil || retryStatus) {
+                if let remaining {
+                    Text("\(remaining) of 3 previews left today, including failures. Resets at midnight UTC.")
+                        .font(.footnote)
+                }
                 TextField("Encouragement message", text: $message)
                     .submitLabel(.done)
                     .textFieldStyle(.roundedBorder)
@@ -181,11 +183,25 @@ private struct ClipPanel: View {
                     .accessibilityIdentifier("encouragement.consent")
                 Button("Create preview") { generate() }
                     .buttonStyle(.bordered)
-                    .disabled(!consent || remaining <= 0 || !valid(message, limit: 240))
+                    .disabled(!consent || (remaining ?? 0) <= 0 || !valid(message, limit: 240))
                     .accessibilityIdentifier("encouragement.create")
             }
             if work != nil { ProgressView() }
-            if let problem { Text(problem).font(.footnote).foregroundStyle(SPColor.dangerMuted) }
+            if let problem {
+                Text(problem).font(.footnote).foregroundStyle(SPColor.dangerMuted)
+                if retryStatus {
+                    Button("Check availability again") {
+                        work = Task { @MainActor in
+                            await refreshStatus()
+                            guard !Task.isCancelled else { return }
+                            retryStatus = remaining == nil
+                            self.problem = retryStatus ? "Previews are unavailable. Try again later." : nil
+                            work = nil
+                        }
+                    }
+                    .accessibilityIdentifier("encouragement.retryStatus")
+                }
+            }
         }
         .disabled(work != nil)
     }
@@ -237,6 +253,8 @@ private struct ClipPanel: View {
                 guard current, !Task.isCancelled else { return }
                 problem = "Preview unavailable. This attempt may count toward your daily limit."
                 await refreshStatus()
+                guard current, !Task.isCancelled else { return }
+                retryStatus = remaining == nil
             }
         }
     }
@@ -250,9 +268,9 @@ private struct ClipPanel: View {
             do {
                 let saved: [EncouragementClip]
                 if let id {
-                    saved = try await EncouragementStore.shared.remove(ownerId: owner, id: id)
+                    saved = try await EncouragementStore.shared.remove(session: session, id: id)
                 } else if let preview {
-                    saved = try await EncouragementStore.shared.save(ownerId: owner, nickname: nickname, audio: preview.audio)
+                    saved = try await EncouragementStore.shared.save(session: session, nickname: nickname, audio: preview.audio)
                 } else { return }
                 guard current, !Task.isCancelled else { return }
                 clips = saved

@@ -110,6 +110,7 @@ resolve_test_target() {
       echo "StillPointAppUITests/StillPointAppUITests/testJournalAndBoardTabsReachable"
       echo "StillPointAppUITests/StillPointAppUITests/testJournalReflectionRequiresConsentAndClearsOnClose"
       echo "StillPointAppUITests/StillPointAppUITests/testEncouragementRequiresConsentPersistsLocallyAndStopsOnPause"
+      echo "StillPointAppUITests/StillPointAppUITests/testEncouragementPreservesDraftWhenPreviewAndQuotaRefreshFail"
       echo "StillPointAppUITests/StillPointAppUITests/testJournalReflectionFailureRetainsSelectionAndRequiresFreshConsent"
       echo "StillPointAppUITests/StillPointAppUITests/testLaunchOfflineShowsUserVisibleMessage"
       echo "StillPointAppUITests/StillPointAppUITests/testLogoutReturnsToAuthScreen"

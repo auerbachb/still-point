@@ -217,14 +217,14 @@ public actor APIClient {
         return CapturedSession(bearerToken: AuthTokenStore.load(), cookieHeader: cookieHeader)
     }
 
-    public func deleteAccount() async throws {
+    public func deleteAccount(ownerId: String) async throws {
         if let uiTestAPIStore {
             if await uiTestAPIStore.deleteAccount() {
                 clearLocalSessionArtifacts()
             }
             return
         }
-        try await delete("/api/account")
+        _ = try await accountTransport(method: "DELETE", path: "/api/account", body: nil, ownerId: ownerId)
         clearLocalSessionArtifacts()
     }
 
@@ -530,8 +530,12 @@ public actor APIClient {
         guard owner.accountId == ownerId else { throw CancellationError() }
         var request = makeRequest(method: method, path: path)
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = method == "POST" && path == "/api/encouragement" ? 35 :
-            (path == "/api/journal/insights" && method == "POST" ? 30 : 10)
+        if path == "/api/account", method == "DELETE" {
+            request.setValue(ownerId, forHTTPHeaderField: "X-Expected-User-Id")
+        } else {
+            request.timeoutInterval = method == "POST" && path == "/api/encouragement" ? 35 :
+                (path == "/api/journal/insights" && method == "POST" ? 30 : 10)
+        }
         request.httpBody = body
         guard CredentialOwner.shared.isCurrent(owner) else { throw CancellationError() }
         let result = try await executeRaw(request)
@@ -545,7 +549,7 @@ public actor APIClient {
         if let uiTestAPIStore { return try await uiTestAPIStore.encouragementStatus(ownerId: ownerId) }
         let (data, _) = try await accountTransport(method: "GET", path: "/api/encouragement", body: nil, ownerId: ownerId)
         let status = try JSONDecoder().decode(EncouragementStatus.self, from: data)
-        guard !status.configured || status.ownerId == ownerId else { throw CancellationError() }
+        guard status.ownerId == ownerId || (!status.configured && status.ownerId == nil) else { throw CancellationError() }
         return status
     }
 

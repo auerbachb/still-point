@@ -206,6 +206,7 @@ extension PushNotificationCoordinator {
         guard !signOutInProgress else { return }
         signOutInProgress = true
         defer { signOutInProgress = false }
+        EncouragementAccess.shared.clear()
         let session = await APIClient.shared.endSessionLocally()
         // Cleared synchronously so a new account registers its own token; the owed
         // record below carries this one.

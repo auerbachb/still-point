@@ -398,6 +398,7 @@ final class AppViewModel {
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
+                EncouragementAccess.shared.adopt(user.id, replacing: currentUser?.id)
                 currentUser = user
                 CachedIdentityStore.save(user)
                 isOfflineMode = false
@@ -420,6 +421,7 @@ final class AppViewModel {
         currentView = .auth
         authStatusMessage = message
         if CachedIdentityStore.clearIfAuthoritative(on: cause) {
+            EncouragementAccess.shared.clear()
             // #526: reset account-scoped unlock so the next sign-in re-qualifies
             // (mirrors the clearOnLogout called by didLogout).
             trackingControlPrefsManager.clearOnLogout()
@@ -462,6 +464,7 @@ final class AppViewModel {
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
+                EncouragementAccess.shared.adopt(user.id, replacing: currentUser?.id)
                 currentUser = user
                 isOfflineMode = true
             }
@@ -595,6 +598,7 @@ final class AppViewModel {
         // `defer`, so an offline sign-out still does), but didLogout is reachable
         // on its own — belt and braces rather than a single fragile path.
         CachedIdentityStore.clear()
+        EncouragementAccess.shared.clear()
         // The pending links and `buddyInviteError`. Only an explicit logout drops the
         // links; `applySignedOut` keeps them for the next sign-in.
         deepLinks.clearForLogout()

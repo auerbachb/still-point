@@ -10,6 +10,7 @@ import StillPointShared
 struct SettingsDangerZoneSection: View {
     let appVM: AppViewModel
 
+    @State private var deletionOwner: String?
     @State private var showDeleteAccountDialog = false
     @State private var showDeleteAccountConfirm = false
     @State private var isDeletingAccount = false
@@ -34,6 +35,7 @@ struct SettingsDangerZoneSection: View {
             .disabled(isDeletingAccount)
 
             Button {
+                deletionOwner = appVM.currentUser?.id
                 showDeleteAccountDialog = true
             } label: {
                 Group {
@@ -86,9 +88,10 @@ struct SettingsDangerZoneSection: View {
         defer { isDeletingAccount = false }
 
         do {
-            let owner = appVM.currentUser?.id
-            try await APIClient.shared.deleteAccount()
-            if let owner { try? await EncouragementStore.shared.clear(ownerId: owner) }
+            guard let owner = deletionOwner, owner == appVM.currentUser?.id else { throw CancellationError() }
+            try await APIClient.shared.deleteAccount(ownerId: owner)
+            EncouragementAccess.shared.clear()
+            try? await EncouragementStore.shared.clear(ownerId: owner)
             try? await PushNotificationCoordinator.shared.unregisterCurrentDeviceToken()
             appVM.didLogout()
         } catch let error as APIError {
