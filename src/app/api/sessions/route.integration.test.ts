@@ -146,6 +146,38 @@ describe("GET /api/sessions — projection contract (#612)", () => {
     expect(Object.keys(body.stats)).toEqual(expect.arrayContaining(REQUIRED_STATS_KEYS));
   });
 
+  test("publishes whole trend seconds without truncating individual sits (#1288)", async () => {
+    const [other] = await db.insert(users)
+      .values({ email: "other1288@test.local", username: "other1288" })
+      .returning({ id: users.id });
+    const row = { userId, dayNumber: 1, duration: 60, completed: true, clearPercent: 100 };
+    const mindStateLog = [{ time: 5, state: "thinking" }, { time: 10.875, state: "clear" }];
+    await db.insert(sessions).values([
+      { ...row, sessionDate: "2026-05-01", mindStateLog: [{ time: 15.75, state: "clear" }] },
+      ...Array.from({ length: 7 }, (_, i) => ({ ...row, sessionDate: `2026-06-0${i + 1}` })),
+      { ...row, sessionDate: "2026-06-12", mindStateLog },
+      { ...row, sessionDate: "2026-06-12", mindStateLog },
+      { ...row, sessionDate: "2026-06-12", userId: other!.id, dayNumber: 999 },
+    ]);
+
+    // Progress passes today explicitly. The widget backfill uses the server date.
+    const progress = await (await GET(getRequest())).json();
+    const widget = await (await GET(new NextRequest("http://test.local/api/sessions"))).json();
+    for (const body of [progress, widget]) {
+      expect(body.sessions).toHaveLength(10);
+      expect(body.sessions).not.toContainEqual(expect.objectContaining({ dayNumber: 999 }));
+      expect(body.sessions).toContainEqual(expect.objectContaining({ mindStateLog }));
+      expect(body.stats.mindStateTrends.allTime.totalSitSeconds).toBe(457); // 441.75 + 15.75
+    }
+    const trends = progress.stats.mindStateTrends;
+    expect(trends.trailing4Week.totalSitSeconds).toBe(441); // 7 × 60 + 21.75
+    expect(trends.dailyTrend.at(-1)).toMatchObject({
+      date: "2026-06-12",
+      totalSitSeconds: 21,
+      composition: { clearPercent: 46, lightDistractionPercent: 54 }, // 10 / 21.75
+    });
+  });
+
   test("returns an empty list (no throw) when the user has no sessions", async () => {
     const res = await GET(getRequest());
     expect(res.status).toBe(200);

@@ -26,6 +26,21 @@ public struct MindStateCompositionPercents: Codable, Sendable, Equatable {
     )
 }
 
+private extension KeyedDecodingContainer {
+    /// Older servers summed fractional hold timestamps (#1288). Keep an exact
+    /// integer when present and truncate only a valid legacy seconds value.
+    func decodeTrendSeconds(forKey key: Key) throws -> Int {
+        if let seconds = try? decode(Int.self, forKey: key), seconds >= 0 { return seconds }
+        let value = try decode(Double.self, forKey: key)
+        guard value.isFinite, value >= 0, let seconds = Int(exactly: value.rounded(.down)) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: key, in: self, debugDescription: "Expected nonnegative seconds within Int range"
+            )
+        }
+        return seconds
+    }
+}
+
 public struct MindStateDailyTrendBucket: Codable, Sendable, Equatable {
     public let date: String
     public let totalSitSeconds: Int
@@ -35,6 +50,13 @@ public struct MindStateDailyTrendBucket: Codable, Sendable, Equatable {
         self.date = date
         self.totalSitSeconds = totalSitSeconds
         self.composition = composition
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decode(String.self, forKey: .date)
+        totalSitSeconds = try c.decodeTrendSeconds(forKey: .totalSitSeconds)
+        composition = try c.decode(MindStateCompositionPercents.self, forKey: .composition)
     }
 }
 
@@ -57,6 +79,15 @@ public struct MindStateTrendPeriodStats: Codable, Sendable, Equatable {
         self.lightDistractionPercent = lightDistractionPercent
         self.heavyDistractionPercent = heavyDistractionPercent
         self.hyperfocusPercent = hyperfocusPercent
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        totalSitSeconds = try c.decodeTrendSeconds(forKey: .totalSitSeconds)
+        clearPercent = try c.decode(Double.self, forKey: .clearPercent)
+        lightDistractionPercent = try c.decode(Double.self, forKey: .lightDistractionPercent)
+        heavyDistractionPercent = try c.decode(Double.self, forKey: .heavyDistractionPercent)
+        hyperfocusPercent = try c.decode(Double.self, forKey: .hyperfocusPercent)
     }
 
     public static let empty = MindStateTrendPeriodStats(

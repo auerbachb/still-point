@@ -11,7 +11,7 @@ struct SessionTickLogicCompletionTests: SessionTickLogicTestSupport {
         let outcome = advance(
             300.03,
             total: 300,
-            prefs: prefs(tick: true, chime: true, completion: true, haptics: true),
+            prefs: prefs(chime: true, completion: true, haptics: true),
             cursor: before
         )
 
@@ -24,7 +24,7 @@ struct SessionTickLogicCompletionTests: SessionTickLogicTestSupport {
                 voiceCountdownSecond: nil,
                 playTick: false,
                 playChime: false,
-                playCompletion: true,
+                playCompletion: false,
                 haptic: .sessionEnd
             )
         )
@@ -47,8 +47,37 @@ struct SessionTickLogicCompletionTests: SessionTickLogicTestSupport {
         #expect(voiceMode.effects.playCompletion)
     }
 
-    @Test func testAnAbandonedSitGetsNoEndBuzz() {
-        let outcome = advance(300, total: 300, prefs: prefs(haptics: true), abandoned: true)
+    @Test(arguments: HapticCueLogic.Interval.allCases, [true, false])
+    func hapticSitEndsWithOneVibrationOnly(interval: HapticCueLogic.Interval, savedSound: Bool) {
+        let haptic = prefs(chime: true, completion: savedSound, haptics: true, interval: interval)
+        let effects = simulateSit(total: 120, prefs: haptic)
+        #expect(effects.last?.haptic == .sessionEnd)
+        #expect(effects.filter { $0.haptic == .sessionEnd }.count == 1)
+        #expect(!effects.contains { $0.playCompletion || $0.playTick || $0.playChime || $0.voiceCountdownSecond != nil })
+    }
+
+    @Test(arguments: [CueMode.tick, .voice], [true, false])
+    func endUsesCurrentModeAndPreservesSavedSound(mode: CueMode, savedSound: Bool) {
+        let original = CueModeLogic.applying(mode, to: prefs(completion: savedSound))
+        let haptic = CueModeLogic.applying(.haptic, to: original)
+        let before = advance(59.95, total: 60, prefs: original)
+        let silent = advance(60, total: 60, prefs: haptic, cursor: before.cursor)
+        #expect(!silent.effects.playCompletion)
+        #expect(silent.effects.haptic == .sessionEnd)
+
+        let restored = CueModeLogic.applying(mode, to: haptic)
+        let beforeSwitch = advance(59.95, total: 60, prefs: haptic)
+        let end = advance(60, total: 60, prefs: restored, cursor: beforeSwitch.cursor)
+        #expect(restored.completion == savedSound)
+        #expect(end.effects.playCompletion == savedSound)
+        #expect(end.effects.haptic == nil)
+    }
+
+    @Test(arguments: CueMode.allCases)
+    func abandonedSitGetsNoEndCue(mode: CueMode) {
+        let sound = CueModeLogic.applying(mode, to: prefs(completion: true))
+        let outcome = advance(300, total: 300, prefs: sound, abandoned: true)
+        #expect(!outcome.effects.playCompletion)
         #expect(outcome.effects.haptic == nil)
     }
 

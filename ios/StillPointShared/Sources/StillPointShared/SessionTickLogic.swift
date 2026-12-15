@@ -182,18 +182,13 @@ public enum SessionTickLogic {
                 voiceCountdownSecond: nil,
                 playTick: false,
                 playChime: false,
-                // Completion sound plays unconditionally even in voice countdown
-                // mode. #1176: on time or not at all — a tick that first sees the
-                // end long after it (the app was suspended through it) drops the
-                // sound. The end haptic below and the save are unaffected.
-                playCompletion: prefs.completion
+                // #1293: resolve the mode on this tick. Haptic ends with one
+                // vibration even if the stored end sound is enabled. Tick and
+                // Voice keep the on-time delivery rule (#1176).
+                playCompletion: !isAbandoned && CueModeLogic.completionSoundEnabled(prefs)
                     && CueDeliveryLogic.isOnTime(dueAt: Double(totalSeconds), now: elapsed),
-                // #712: the end cue, felt rather than heard. Not gated on
-                // `prefs.completion` — silencing the bell must not silence the
-                // buzz — but it is the same moment, so a sitter with both on
-                // gets one event in two channels.
                 haptic: HapticCueLogic.sessionEndCue(
-                    hapticsEnabled: prefs.haptics,
+                    hapticsEnabled: CueModeLogic.mode(of: prefs) == .haptic,
                     completedNaturally: true,
                     isAbandoned: isAbandoned
                 ).map { HapticCueLogic.Firing(cue: $0) }

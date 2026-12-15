@@ -99,13 +99,12 @@ struct CueModeLogicTests {
         #expect(!effects.cancelVoiceCountdown)
     }
 
-    /// #1176: the end sound alone is enough to warm the session.
-    @Test func testTransitionIntoHapticWithOnlyCompletionOnWarmsAudio() {
+    @Test func testTransitionIntoHapticWithSavedCompletionStaysSilent() {
         let effects = CueModeLogic.transitionEffects(
             from: prefs(tick: false, haptics: false, voice: true, chime: false, completion: true),
             to: prefs(tick: false, haptics: true, voice: false, chime: false, completion: true)
         )
-        #expect(effects.warmUp)
+        #expect(!effects.warmUp)
         #expect(effects.cancelVoiceCountdown)
     }
 

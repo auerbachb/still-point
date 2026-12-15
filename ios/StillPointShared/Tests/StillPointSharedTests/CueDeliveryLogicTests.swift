@@ -59,17 +59,16 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
         #expect(CueModeLogic.minuteChimeApplies(to: CueModeLogic.applying(.voice, to: haptic)))
     }
 
-    /// With the bell gated out, a haptic sit's only possible sound is the end.
-    @Test func testHasAudibleCueIgnoresTheGatedBell() {
+    @Test func testHapticModeKeepsAudioColdEvenWithBothSoundsSaved() {
         #expect(!CueModeLogic.hasAudibleCue(prefs(chime: true, haptics: true)))
-        #expect(CueModeLogic.hasAudibleCue(prefs(chime: true, completion: true, haptics: true)))
+        #expect(!CueModeLogic.hasAudibleCue(prefs(chime: true, completion: true, haptics: true)))
         #expect(CueModeLogic.hasAudibleCue(prefs(chime: true)))
     }
 
     // MARK: - The end sound (owner decision)
 
     @Test func testAnOnTimeEndSoundPlays() {
-        let outcome = advance(300.04, total: 300, prefs: prefs(completion: true, haptics: true))
+        let outcome = advance(300.04, total: 300, prefs: prefs(tick: true, completion: true))
         #expect(outcome.completedNaturally)
         #expect(outcome.effects.playCompletion)
     }
@@ -86,6 +85,10 @@ struct CueDeliveryLogicTests: SessionTickLogicTestSupport {
         #expect(outcome.elapsed == 300)
         #expect(!outcome.effects.playCompletion)
         #expect(outcome.effects.haptic == .sessionEnd)
+
+        let tick = advance(300 + CueDeliveryLogic.maxLatenessSeconds + 0.01,
+                           total: 300, prefs: prefs(tick: true, completion: true))
+        #expect(!tick.effects.playCompletion)
 
         let atBudget = advance(300 + CueDeliveryLogic.maxLatenessSeconds, total: 300, prefs: prefs(completion: true))
         #expect(atBudget.effects.playCompletion)

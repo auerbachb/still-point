@@ -128,24 +128,26 @@ export function calculateMindStateTrendStats(
     }
   }
 
+  // The shared iOS history and widget decoder expects whole seconds (#1288).
+  // Keep fractional transitions through aggregation and percentage calculation.
   const dailyTrend: MindStateDailyTrendBucket[] = [];
   for (let i = 0; i < TRAILING_4_WEEK_DAYS; i++) {
     const date = addDaysToIsoDate(periodStart, i);
     const totals = dailyTotals.get(date) ?? emptyComposition();
     dailyTrend.push({
       date,
-      totalSitSeconds: totals.totalSeconds,
+      totalSitSeconds: Math.floor(totals.totalSeconds),
       composition: compositionPercents(totals),
     });
   }
 
   return {
     trailing4Week: {
-      totalSitSeconds: trailingTotals.totalSeconds,
+      totalSitSeconds: Math.floor(trailingTotals.totalSeconds),
       ...compositionPercents(trailingTotals),
     },
     allTime: {
-      totalSitSeconds: allTimeTotals.totalSeconds,
+      totalSitSeconds: Math.floor(allTimeTotals.totalSeconds),
       ...compositionPercents(allTimeTotals),
     },
     dailyTrend,

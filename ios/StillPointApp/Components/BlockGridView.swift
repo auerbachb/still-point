@@ -8,7 +8,13 @@ struct BlockGridView: View {
     var availableHeight: CGFloat? = nil
     var availableWidth: CGFloat? = nil
 
-    private let blockSpacing: CGFloat = 8
+    // #1295: a 375pt screen fits ten 32pt blocks across the solo timer
+    // with 3pt gaps. Wider phones leave more breathing room between blocks.
+    var compactSpacing = false
+    private var blockSpacing: CGFloat {
+        guard compactSpacing, let width = availableWidth else { return 8 }
+        return min(8, max(3, floor((width - 320) / 9)))
+    }
     private let blockRadius: CGFloat = 10
 
     private var minuteBlocks: [BlockDef] {
