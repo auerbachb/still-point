@@ -773,3 +773,56 @@ extension StillPointAppUITests {
         XCTAssertEqual(app.otherElements["uiTest.buddyJoinCount"].value as? String, "1")
     }
 }
+
+extension StillPointAppUITests {
+    /// A visible heading alone can hide the clipped row below it (#1295).
+    /// Check the last ten-second cell before any interaction could scroll it.
+    @MainActor
+    func testLongSitShowsFinalBlocksAndHapticSettingsWithoutScrolling() throws {
+        let app = makeApp(seedAuthenticated: true, resetStore: true, sessionSeconds: 1200, forceStartSession: true)
+        app.launch()
+        waitForRoot("session", in: app, failureMessage: "Expected a running sit")
+        let sound = app.buttons["session.soundSettings"]
+        XCTAssertTrue(sound.waitForExistence(timeout: 10))
+        XCTAssertTrue(sound.isHittable)
+        XCTAssertGreaterThanOrEqual(sound.frame.height, 44)
+        let timer = app.scrollViews["session.timerScrollArea"]
+        let last = app.staticTexts["60s"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 8))
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxY, timer.frame.maxY + 0.5)
+        for action in ["pauseResumeButton", "endEarlyButton"] {
+            XCTAssertTrue(app.buttons["session." + action].isHittable, action)
+        }
+        sound.tap()
+
+        let end = app.buttons["session.soundToggle.end"]
+        XCTAssertTrue(end.waitForExistence(timeout: 8))
+        let saved = try XCTUnwrap(end.value as? String)
+        let haptic = app.buttons["Haptic"].firstMatch
+        XCTAssertTrue(haptic.waitForExistence(timeout: 8))
+        haptic.tap()
+        let indication = app.staticTexts["session.endVibration"]
+        XCTAssertTrue(indication.waitForExistence(timeout: 5))
+        XCTAssertFalse(end.exists)
+        let interval = app.buttons["Every second"].firstMatch
+        XCTAssertTrue(interval.isHittable)
+        interval.tap()
+        XCTAssertTrue(interval.isSelected)
+        attachScreenshot("haptic-settings", of: app)
+        let done = app.buttons["session.soundDone"]
+        done.tap()
+        XCTAssertTrue(sound.waitForExistence(timeout: 8))
+        XCTAssertTrue(sound.isHittable)
+        XCTAssertTrue(last.isHittable)
+        attachScreenshot("haptic-timer", of: app)
+
+        sound.tap()
+        XCTAssertTrue(indication.waitForExistence(timeout: 5))
+        XCTAssertTrue(interval.isSelected)
+        app.buttons["Tick"].firstMatch.tap()
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        XCTAssertEqual(end.value as? String, saved)
+        XCTAssertFalse(indication.exists)
+    }
+}
