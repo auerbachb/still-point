@@ -24,6 +24,7 @@ struct SessionView: View {
     @State private var sandScene = TimerDisplayPrefs.scene
     @State private var displayMode = TimerDisplayModePrefs.load()
     @State private var choosingDisplayMode = false
+    @State private var showingSoundSettings = false
     @State private var choosingSandScene = false
     private var sandAnimation: Bool { displayMode == .carrier }
     /// #1203: measured height of the tracking bar and control panel. The estimate
@@ -95,6 +96,9 @@ struct SessionView: View {
 
             GeometryReader { geo in
                 sessionScreen(in: geo)
+            }
+            .sheet(isPresented: $showingSoundSettings, onDismiss: { if sessionInProgress { vm.userInteracted() } }) {
+                soundSettings
             }
 
             // Thought capture after releasing a distraction hold.
@@ -323,6 +327,7 @@ struct SessionView: View {
         }
         .onChange(of: vm.isComplete) { _, isComplete in
             if isComplete {
+                showingSoundSettings = false
                 guidedExerciseVM.reset()
                 vm.closeGuidedExercise()
                 let shouldIncludeGazeSummary = appVM.currentUser?.attentionTrackingEnabled == true
@@ -396,22 +401,103 @@ struct SessionView: View {
         (sandAnimation || displayMode == .ambientFill) && !minimalView
     }
 
-    /// Labeled switch between the sand carrier and the digits. Writes the preference, so
-    /// the choice carries into the next sit. 44 pt target, outside the hold-gesture area.
-    private var sandToggleButton: some View {
-        Button {
-            displayMode = (sandAnimation || displayMode == .ambientFill) ? (vm.sessionScreenPrefs.showBlockGrid ? .numberBlocks : .number) : .carrier
-            TimerDisplayModePrefs.save(displayMode)
-        } label: {
-            Text((sandAnimation || displayMode == .ambientFill) ? "Show digits" : "Show sand timer")
-                .font(SPFont.mono(13))
-                .foregroundStyle(Color(SPColor.fg2))
-                .frame(minHeight: 44)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+    // #1294 / #1295: these two controls stay outside both scrolling surfaces.
+    // Reserve a little more room for the two lines at accessibility sizes.
+    private var optionsHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? 80 : 52 }
+
+    private var timerOptions: some View {
+        let cue = CueModeLogic.mode(of: vm.soundPrefs).rawValue.capitalized
+        return HStack(spacing: SPSpacing.s1) {
+            Button {
+                vm.userInteracted()
+                choosingDisplayMode = true
+            } label: {
+                optionLabel("Display", value: displayMode.label)
+            }
+            .accessibilityLabel("Timer display")
+            .accessibilityValue(displayMode.label)
+            .accessibilityIdentifier("session.timerDisplayMode")
+            .confirmationDialog("Timer display", isPresented: $choosingDisplayMode, titleVisibility: .visible) {
+                ForEach(TimerDisplayMode.allCases, id: \.self) { mode in
+                    Button(mode.label) {
+                        displayMode = mode
+                        TimerDisplayModePrefs.save(mode)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+
+            Button {
+                vm.userInteracted()
+                showingSoundSettings = true
+            } label: {
+                optionLabel("Sound & vibration", value: cue)
+            }
+            .accessibilityLabel("Sound & vibration")
+            .accessibilityValue(cue)
+            .accessibilityIdentifier("session.soundSettings")
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("session.sandToggle")
+        .padding(.horizontal, SPSpacing.s3)
+        .frame(height: optionsHeight)
+    }
+
+    private func optionLabel(_ title: String, value: String) -> some View {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption).foregroundStyle(SPColor.fg2)
+                Text(value).font(.subheadline.weight(.medium)).foregroundStyle(SPColor.fg)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(SPColor.fg3)
+        }
+        .padding(.horizontal, SPSpacing.s2)
+        .frame(maxWidth: .infinity)
+        .frame(height: optionsHeight - SPSpacing.s1)
+        .background(SPColor.surface2, in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(Rectangle())
+    }
+
+    private var soundSettings: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: SPSpacing.s3) {
+                    cueModePicker
+                    if vm.soundPrefs.haptics {
+                        Text("Vibration interval").font(.headline)
+                        hapticIntervalPicker
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: SPSpacing.s2) {
+                            chimeToggle
+                            endToggle
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        VStack(spacing: SPSpacing.s1) {
+                            chimeToggle
+                            endToggle
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(SPSpacing.s3)
+            }
+            .background(SPColor.bg)
+            .navigationTitle("Sound & vibration")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingSoundSettings = false }
+                        .accessibilityIdentifier("session.soundDone")
+                }
+            }
+        }
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     // MARK: - Progress Bar
@@ -539,6 +625,7 @@ struct SessionView: View {
             // The timer takes whatever the controls do not. The controls stay
             // their own height, so a wrapped grid cannot cover the countdown.
             VStack(spacing: 0) {
+                timerOptions
                 ScrollView {
                     timerColumn(width: geo.size.width, height: geo.size.height, sideBySide: false)
                         .background(
@@ -553,7 +640,7 @@ struct SessionView: View {
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .vertical)
                 .layoutPriority(1)
-                .frame(minHeight: timerBand(windowHeight: geo.size.height))
+                .frame(minHeight: max(0, timerBand(windowHeight: geo.size.height) - optionsHeight))
                 .accessibilityIdentifier("session.timerScrollArea")
                 portraitChrome(in: geo)
             }
@@ -564,7 +651,11 @@ struct SessionView: View {
         let column = CGFloat(SessionControlLayout.sideColumnWidth(windowWidth: Double(geo.size.width)))
         let timerWidth = max(0, geo.size.width - column)
         return HStack(alignment: .top, spacing: 0) {
-            landscapeTimer(width: timerWidth, height: geo.size.height)
+            VStack(spacing: 0) {
+                timerOptions
+                landscapeTimer(width: timerWidth, height: max(0, geo.size.height - optionsHeight))
+            }
+            .frame(width: timerWidth)
             sideChrome(height: geo.size.height)
                 .frame(width: column)
         }
@@ -587,7 +678,8 @@ struct SessionView: View {
 
     private func timerColumn(width: CGFloat, height: CGFloat, sideBySide: Bool) -> some View {
         let gridHeight = sideBySide ? min(height * 0.22, 88) : min(height * 0.2, 140)
-        return VStack(spacing: sideBySide ? SPSpacing.s2 : SPSpacing.s3) {
+        let compact = !minimalView && (height < 720 || sideBySide)
+        return VStack(spacing: minimalView ? SPSpacing.s3 : SPSpacing.s1) {
             if minimalView {
                 Spacer(minLength: 0)
             }
@@ -610,7 +702,7 @@ struct SessionView: View {
                 Text(vm.timeString)
                     .font(minimalView
                         ? SPFont.mono(min(width * 1.5 / CGFloat(String(vm.totalSeconds / 60).count + 3), height * 0.45), weight: .bold)
-                        : SPFont.timerDisplay)
+                        : (compact ? SPFont.mono(64, weight: .ultraLight) : SPFont.timerDisplay))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(
@@ -635,28 +727,6 @@ struct SessionView: View {
                 minimalViewHint
                 Spacer(minLength: 0)
             } else {
-                sandToggleButton
-                Button { choosingDisplayMode = true } label: {
-                    HStack {
-                        Text("Timer display")
-                        Spacer()
-                        Text(displayMode.label)
-                    }
-                    .font(SPFont.mono(13))
-                    .foregroundStyle(SPColor.fg2)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Timer display")
-                .accessibilityValue(displayMode.label)
-                .accessibilityIdentifier("session.timerDisplayMode")
-                .confirmationDialog("Timer display", isPresented: $choosingDisplayMode, titleVisibility: .visible) {
-                    ForEach(TimerDisplayMode.allCases, id: \.self) { mode in
-                        Button(mode.label) { displayMode = mode; TimerDisplayModePrefs.save(mode) }
-                    }
-                    Button("Cancel", role: .cancel) {}
-                }
                 if displayMode == .carrier {
                     Button { choosingSandScene = true } label: {
                         HStack {
@@ -670,6 +740,7 @@ struct SessionView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(.horizontal, SPSpacing.s3)
                     .accessibilityLabel("Timer scene")
                     .accessibilityValue(sandScene == .toad ? "Toad and rocks" : "Sand carrier")
                     .accessibilityIdentifier("session.sandScene")
@@ -693,7 +764,8 @@ struct SessionView: View {
                         elapsed: vm.elapsed,
                         totalSeconds: vm.totalSeconds,
                         availableHeight: gridHeight,
-                        availableWidth: width - SPSpacing.s2 * 2
+                        availableWidth: width - SPSpacing.s2 * 2,
+                        compactSpacing: true
                     )
                     .padding(.horizontal, SPSpacing.s2)
                 }
@@ -728,7 +800,7 @@ struct SessionView: View {
     private func timerBand(windowHeight: CGFloat) -> CGFloat {
         CGFloat(SessionControlLayout.reservedTimerBand(
             windowHeight: Double(windowHeight),
-            contentHeight: dynamicTypeSize.isAccessibilitySize ? 0 : Double(timerContentHeight)
+            contentHeight: dynamicTypeSize.isAccessibilitySize ? 0 : Double(timerContentHeight + optionsHeight)
         ))
     }
 
@@ -1149,43 +1221,14 @@ struct SessionView: View {
     // MARK: - Control Panel
 
     private var controlPanel: some View {
-        VStack(spacing: SPSpacing.s3) {
-            // #1203: one row when every label fits, otherwise a 2×2 grid.
-            // Abandon stays on its own row either way.
-            sessionActions
-
-            // One cue at a time. Chime and the end bell stay their own switches.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: SPSpacing.s2) {
-                    cueModePicker
-                    chimeToggle
-                    endToggle
-                }
-                VStack(spacing: SPSpacing.s1) {
-                    cueModePicker
-                    HStack(spacing: SPSpacing.s1) {
-                        chimeToggle
-                        endToggle
-                    }
-                }
-                // #1254: the two toggles stack when they no longer share a line.
-                VStack(spacing: SPSpacing.s1) {
-                    cueModePicker
-                    chimeToggle
-                    endToggle
-                }
-            }
-            if vm.soundPrefs.haptics {
-                hapticIntervalPicker
-            }
-        }
-        .padding(.horizontal, CGFloat(SessionControlLayout.panelPadding))
-        .padding(.top, SPSpacing.s3)
-        .padding(.bottom, SPSpacing.s2)
-        .background(
-            SPColor.bg.opacity(0.9)
-                .background(.ultraThinMaterial)
-        )
+        sessionActions
+            .padding(.horizontal, CGFloat(SessionControlLayout.panelPadding))
+            .padding(.top, SPSpacing.s1)
+            .padding(.bottom, SPSpacing.s2)
+            .background(
+                SPColor.bg.opacity(0.9)
+                    .background(.ultraThinMaterial)
+            )
     }
 
     private var cueModePicker: some View {
@@ -1340,7 +1383,7 @@ struct SessionView: View {
     }
 
     private var sessionActions: some View {
-        VStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+        VStack(spacing: SPSpacing.s1) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
                     pauseResumeButton(fillsWidth: false)
@@ -1350,7 +1393,7 @@ struct SessionView: View {
                 }
                 .fixedSize(horizontal: true, vertical: false)
 
-                VStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                VStack(spacing: SPSpacing.s1) {
                     HStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
                         pauseResumeButton(fillsWidth: true)
                         endEarlyButton(fillsWidth: true)
@@ -1362,7 +1405,7 @@ struct SessionView: View {
                 }
 
                 // #1254: one column once a 2x2 cell is too narrow for its label.
-                VStack(spacing: CGFloat(SessionControlLayout.buttonGap)) {
+                VStack(spacing: SPSpacing.s1) {
                     pauseResumeButton(fillsWidth: true)
                     endEarlyButton(fillsWidth: true)
                     extendButton(seconds: 60, title: SessionControlLayout.extendOneLabel, fillsWidth: true)
@@ -1377,7 +1420,6 @@ struct SessionView: View {
             }
 
             abandonButton
-                .padding(.top, CGFloat(SessionControlLayout.infoBarGap))
         }
     }
 

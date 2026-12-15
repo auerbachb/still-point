@@ -661,9 +661,13 @@ final class StillPointAppUITests: XCTestCase {
         XCTAssertTrue(beginButton.waitForExistence(timeout: 5))
         tap(beginButton, thenWaitForRoot: "session", in: app)
 
-        let sandToggle = app.buttons["session.sandToggle"]
-        XCTAssertTrue(sandToggle.waitForExistence(timeout: 8))
-        sandToggle.tap()
+        // #1295: the unified display picker replaces the separate sand shortcut.
+        let display = app.buttons["session.timerDisplayMode"]
+        XCTAssertTrue(display.waitForExistence(timeout: 8))
+        display.tap()
+        let carrier = app.buttons["Carrier"]
+        XCTAssertTrue(carrier.waitForExistence(timeout: 5))
+        carrier.tap()
 
         let timerLabel = app.staticTexts["session.timerLabel"]
         XCTAssertTrue(timerLabel.waitForExistence(timeout: 8))
