@@ -46,3 +46,37 @@ test("#723 native Chromium quota failure can be retried without leaving completi
     await cdp.detach();
   }
 });
+
+test("#723 leaving a refused sit withdraws the offline promise until another sit saves", async ({
+  page, browserName, ensureLoggedIn, mockApiState,
+}) => {
+  test.skip(browserName !== "chromium", "Native quota override uses Chromium DevTools Protocol");
+  await ensureLoggedIn();
+  const origin = new URL(page.url()).origin;
+  const cdp = await page.context().newCDPSession(page);
+  const begin = page.getByRole("button", { name: "Begin", exact: true });
+  const strip = page.getByTestId("offline-indicator");
+  try {
+    // Bootstrap from cached identity while the document itself remains reachable.
+    await page.route("**/api/**", route => route.abort("internetdisconnected"));
+    await page.reload();
+    await expect(strip).toHaveText("OFFLINE · SAVED PROGRESS");
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin, quotaSize: 1 });
+    await tap(begin);
+    await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
+    await expect(page.getByTestId("completion-not-stored")).toBeVisible();
+    await tap(page.getByTestId("completion-return-bottom"));
+    await expect(strip).toHaveText("OFFLINE · SIT NOT SAVED");
+
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin });
+    await tap(begin);
+    await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
+    await tap(page.getByTestId("completion-return-bottom"));
+    await expect(begin).toBeVisible();
+    await expect(strip).toHaveText("OFFLINE · SAVED PROGRESS");
+    expect(mockApiState.sessions).toHaveLength(0);
+  } finally {
+    await cdp.send("Storage.overrideQuotaForOrigin", { origin });
+    await cdp.detach();
+  }
+});

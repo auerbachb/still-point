@@ -161,6 +161,21 @@ describe("useSessionSaveLifecycle — account teardown", () => {
     expect(hook.current().localWriteFailed).toBe(false);
   });
 
+  test("a refused write belongs only to the account that made it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    queue.saveCompletedSession.mockRejectedValueOnce(new LocalSessionWriteError("queueWriteFailed"));
+    const hook = await renderLifecycle();
+    await act(async () => {
+      await hook.current().handleSessionAbandon(sit());
+    });
+    expect(hook.current().localWriteFailed).toBe(true);
+
+    // A new page under the shared layout may adopt another account directly,
+    // without having seen an explicit logout event in this tab.
+    await hook.switchAccount(USER_B);
+    expect(hook.current().localWriteFailed).toBe(false);
+  });
+
   test("with no user, a finished sit still shows its completion screen but saves nothing", async () => {
     const hook = await renderLifecycle(null);
 
