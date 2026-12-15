@@ -214,6 +214,59 @@ extension StillPointAppUITests {
         attachScreenshot("1201-session-after-minimal-exit", of: app)
     }
 
+    // MARK: - Foreground authentication (#1059, #1068)
+
+    /// Start from Home so a reset to the fixture's initial route cannot
+    /// masquerade as a successful return to a running sit.
+    @MainActor
+    private func beginSitBeforeAuthRefresh(secondAccount: Bool) -> XCUIApplication {
+        let app = makeApp(
+            seedAuthenticated: true, resetStore: true, sessionSeconds: 600,
+            holdMeSeconds: 2, secondAccount: secondAccount
+        )
+        app.launch()
+        waitForRoot("home", in: app, failureMessage: "Missing signed-in Home")
+        tap(app.buttons["home.beginButton"], thenWaitForRoot: "session", in: app)
+        XCTAssertTrue(app.staticTexts["session.timerLabel"].waitForExistence(timeout: 8))
+        return app
+    }
+
+    @MainActor
+    func testIssue1059_sameAccountForegroundKeepsTheSitRunning() throws {
+        let app = beginSitBeforeAuthRefresh(secondAccount: false)
+        let root = app.otherElements["root.currentView.session"]
+        let previousRead = try XCTUnwrap(root.value as? String)
+        let timer = app.staticTexts["session.timerLabel"]
+        let previousTime = timer.label
+        backgroundAndReactivate(app)
+        // The held read changes the auth-check metric when the response lands.
+        // Checking the route immediately after activation would race that read.
+        let refreshed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND value != %@ AND value != %@",
+                                   previousRead, "coldStartAuthCheckMs=unknown"),
+            object: root
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [refreshed], timeout: 20), .completed)
+        XCTAssertTrue(timer.exists)
+        XCTAssertNotEqual(timer.label, previousTime)
+        attachScreenshot("1059-running-after-foreground-auth", of: app)
+    }
+
+    /// Simulate the result another window's login would produce on revalidation.
+    /// This uses one scene and a held fixture read, without real iPad multitasking.
+    @MainActor
+    func testIssue1068_differentAccountForegroundClosesThePreviousSit() throws {
+        let app = beginSitBeforeAuthRefresh(secondAccount: true)
+        backgroundAndReactivate(app)
+        waitForRoot("home", in: app, timeout: 25, failureMessage: "Old account's sit remained open")
+        XCTAssertFalse(app.staticTexts["session.timerLabel"].exists)
+        openSettings(in: app)
+        let username = app.staticTexts["settings.usernameDisplay"]
+        XCTAssertTrue(username.waitForExistence(timeout: 8))
+        XCTAssertEqual(username.label, "ios_second")
+        attachScreenshot("1068-adopted-account-after-sit", of: app)
+    }
+
     // MARK: - Issue #1076
 
     /// Launches a seeded account on Home. `env` adds the #1199 state-seed flags.
@@ -619,7 +672,7 @@ extension StillPointAppUITests {
         XCTAssertTrue(error.waitForExistence(timeout: 20))
         XCTAssertEqual(error.label, "Could not reach the server. We will retry your invite.")
         waitForInviteCounter(1, in: app)
-        foregroundInviteApp(app)
+        backgroundAndReactivate(app)
         waitForRoot("buddySession", in: app, timeout: 30, failureMessage: "The retained invite did not retry")
         waitForInviteCounter(2, in: app)
         attachScreenshot("785-invite-retried", of: app)
@@ -643,7 +696,7 @@ extension StillPointAppUITests {
             XCTAssertTrue(error.waitForExistence(timeout: 20))
             XCTAssertEqual(error.label, message)
             waitForInviteCounter(1, in: app)
-            foregroundInviteApp(app)
+            backgroundAndReactivate(app)
             waitForRoot("home", in: app, failureMessage: "Rejected invite routed away from Home")
             assertInviteJoinCountStays(1, in: app)
             attachScreenshot("785-\(outcome)-invite-consumed", of: app)
@@ -686,7 +739,7 @@ extension StillPointAppUITests {
         XCTAssertEqual(app.staticTexts["settings.usernameDisplay"].label, "replacement_account")
         waitForInviteCounter(1, identifier: "uiTest.buddyJoinFinishedCount", in: app)
         openTab(identifier: "tab.home", in: app)
-        foregroundInviteApp(app)
+        backgroundAndReactivate(app)
         waitForRoot("home", in: app, failureMessage: "Old invite reached the replacement account")
         assertInviteJoinCountStays(1, in: app)
         XCTAssertFalse(app.otherElements["root.currentView.buddySession"].exists)
@@ -694,7 +747,7 @@ extension StillPointAppUITests {
     }
 
     @MainActor
-    private func foregroundInviteApp(_ app: XCUIApplication) {
+    private func backgroundAndReactivate(_ app: XCUIApplication) {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").activate()
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.wait(for: .runningBackgroundSuspended, timeout: 5), "App did not background; state=\(app.state.rawValue)")
         app.activate()
