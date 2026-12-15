@@ -219,10 +219,7 @@ struct SessionView: View {
                 appVM: appVM,
                 isRunning: sessionTimerRunning
             )
-            SessionNotificationSuppressionController.syncLocalSession(
-                appVM: appVM,
-                inProgress: sessionInProgress
-            )
+            syncSessionReminders()
         }
         .onDisappear {
             attentionStartGeneration += 1
@@ -277,15 +274,15 @@ struct SessionView: View {
                 isRunning: sessionTimerRunning
             )
         }
+        .onChange(of: vm.totalSeconds) { _, _ in
+            syncSessionReminders()
+        }
         .onChange(of: vm.isActive) { _, _ in
             SessionIdleTimerController.syncLocalSession(
                 appVM: appVM,
                 isRunning: sessionTimerRunning
             )
-            SessionNotificationSuppressionController.syncLocalSession(
-                appVM: appVM,
-                inProgress: sessionInProgress
-            )
+            syncSessionReminders()
         }
         .onChange(of: vm.isPaused) { _, isPaused in
             if appVM.currentUser?.attentionTrackingEnabled == true {
@@ -306,10 +303,7 @@ struct SessionView: View {
                 appVM: appVM,
                 isRunning: sessionTimerRunning
             )
-            SessionNotificationSuppressionController.syncLocalSession(
-                appVM: appVM,
-                inProgress: sessionInProgress
-            )
+            syncSessionReminders()
         }
         .onChange(of: vm.isAbandoned) { _, isAbandoned in
             if isAbandoned {
@@ -320,10 +314,7 @@ struct SessionView: View {
                 appVM: appVM,
                 isRunning: sessionTimerRunning
             )
-            SessionNotificationSuppressionController.syncLocalSession(
-                appVM: appVM,
-                inProgress: sessionInProgress
-            )
+            syncSessionReminders()
         }
         .onChange(of: vm.isComplete) { _, isComplete in
             if isComplete {
@@ -349,10 +340,7 @@ struct SessionView: View {
                 appVM: appVM,
                 isRunning: sessionTimerRunning
             )
-            SessionNotificationSuppressionController.syncLocalSession(
-                appVM: appVM,
-                inProgress: sessionInProgress
-            )
+            syncSessionReminders()
             if isComplete && !vm.isAbandoned {
                 // #854: read here, with the sit's end. The task starts a turn later,
                 // when another account may already be signed in.
@@ -530,6 +518,13 @@ struct SessionView: View {
         }
         .frame(height: 8)
         .padding(.horizontal, SPSpacing.s5)
+    }
+
+    private func syncSessionReminders() {
+        SessionNotificationSuppressionController.syncLocalSession(
+            appVM: appVM, inProgress: sessionInProgress,
+            remaining: sessionTimerRunning ? vm.remaining : nil
+        )
     }
 
     private var sessionInProgress: Bool {

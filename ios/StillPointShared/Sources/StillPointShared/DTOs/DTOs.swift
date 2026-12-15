@@ -672,20 +672,18 @@ public struct SessionNotificationStateRequest: Codable, Sendable {
     public let active: Bool
     public let sessionKey: String?
 
-    public init(active: Bool, sessionKey: String? = nil) {
+    /// Time left when this report actually leaves the queue. The server
+    /// can suppress reminders through screen lock without more heartbeats.
+    public let remainingSeconds: Int?
+
+    public init(active: Bool, sessionKey: String? = nil, expectedFinish: Date? = nil, now: Date = Date()) {
         self.active = active
         self.sessionKey = sessionKey
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(active, forKey: .active)
-        try container.encodeIfPresent(sessionKey, forKey: .sessionKey)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case active
-        case sessionKey
+        if active, sessionKey != nil, let expectedFinish {
+            remainingSeconds = Int(max(1, min(3600, expectedFinish.timeIntervalSince(now).rounded(.up))))
+        } else {
+            remainingSeconds = nil
+        }
     }
 }
 

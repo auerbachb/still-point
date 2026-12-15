@@ -33,6 +33,7 @@ enum SessionNotificationSuppressionController {
     private final class Registration {
         weak var appViewModel: AppViewModel?
         var localSessionRunning = false
+        var expectedFinish: Date?
         var buddySessionActive = false
         /// Identifies this scene's live sit on the server (#741). Minted when the
         /// sit starts and cleared after the `active: false` report is queued.
@@ -77,6 +78,7 @@ enum SessionNotificationSuppressionController {
     /// is for (#1058). The drain sends it only under that account's credentials.
     private struct QueuedReport {
         let active: Bool
+        let expectedFinish: Date?
         let ownerAccountId: String
     }
 
@@ -187,9 +189,16 @@ enum SessionNotificationSuppressionController {
     }
 
     /// Call when local `SessionView` appears/disappears or its in-progress state changes.
-    static func syncLocalSession(appVM: AppViewModel, inProgress: Bool) {
+    static func syncLocalSession(appVM: AppViewModel, inProgress: Bool, remaining: TimeInterval? = nil) {
         pruneDeadRegistrations()
         let registration = registration(for: appVM)
+        // Record the original finish, not a duration that restarts on each
+        // heartbeat. Paused and untimed sessions use the ordinary short TTL.
+        let finish = inProgress ? remaining.map { Date().addingTimeInterval($0) } : nil
+        if registration.expectedFinish != finish, let sessionKey = registration.sessionKey {
+            reportedActiveKeys.remove(sessionKey)
+        }
+        registration.expectedFinish = finish
         registration.localSessionRunning = inProgress
         registration.updateOwnership(sceneAccountId: appVM.currentUser?.id)
         syncServerSessionState()
@@ -241,7 +250,8 @@ enum SessionNotificationSuppressionController {
                 if let sessionKey = registration.sessionKey {
                     activeKeys.insert(sessionKey)
                     if !reportedActiveKeys.contains(sessionKey) {
-                        report(active: true, sessionKey: sessionKey, ownerAccountId: credentialOwner)
+                        report(active: true, sessionKey: sessionKey, ownerAccountId: credentialOwner,
+                               expectedFinish: registration.expectedFinish)
                     }
                 }
             } else if let sessionKey = registration.sessionKey {
@@ -287,7 +297,8 @@ enum SessionNotificationSuppressionController {
                   let sessionKey = registration.sessionKey,
                   let keyOwner = registration.sessionKeyOwner,
                   keyOwner == credentialOwner else { continue }
-            report(active: true, sessionKey: sessionKey, ownerAccountId: keyOwner)
+            report(active: true, sessionKey: sessionKey, ownerAccountId: keyOwner,
+                   expectedFinish: registration.expectedFinish)
             refreshedAny = true
         }
         // #1058: nothing left this account may refresh (the credentials changed
@@ -305,8 +316,12 @@ enum SessionNotificationSuppressionController {
     /// Reports serially, newest-wins per session key. One sit's trailing `true`
     /// must not replace another sit's `false`: the server stores a row per key
     /// (#741), and only the newest report for *that* key still matters.
-    private static func report(active: Bool, sessionKey: String, ownerAccountId: String) {
-        queuedReports[sessionKey] = QueuedReport(active: active, ownerAccountId: ownerAccountId)
+    private static func report(
+        active: Bool, sessionKey: String, ownerAccountId: String, expectedFinish: Date? = nil
+    ) {
+        queuedReports[sessionKey] = QueuedReport(
+            active: active, expectedFinish: expectedFinish, ownerAccountId: ownerAccountId
+        )
         guard reportTask == nil else { return }
 
         let generation = reportGeneration
@@ -317,6 +332,7 @@ enum SessionNotificationSuppressionController {
                 try? await APIClient.shared.reportSessionNotificationState(
                     active: next.active,
                     sessionKey: sessionKey,
+                    expectedFinish: next.expectedFinish,
                     expectedOwnerAccountId: next.ownerAccountId
                 )
             }

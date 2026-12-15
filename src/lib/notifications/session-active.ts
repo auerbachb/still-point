@@ -10,8 +10,8 @@
  * checks it and withholds the push instead.
  *
  * The value is a TTL rather than a boolean so a client that stops reporting
- * (tab killed, app suspended, network drop) self-heals within
- * `SESSION_ACTIVE_TTL_MS` instead of muting the user forever.
+ * (tab killed, app suspended, network drop) self-heals at the expected
+ * finish for a timed sit or after a short heartbeat timeout otherwise.
  */
 
 import { eq } from "drizzle-orm";
@@ -32,8 +32,13 @@ export type SessionActiveFields = {
 };
 
 /** The value to store when a client reports that a sit is running. */
-export function sessionActiveUntilFrom(now: Date = new Date()): Date {
-  return new Date(now.getTime() + SESSION_ACTIVE_TTL_MS);
+export function sessionActiveUntilFrom(now: Date = new Date(), remainingSeconds?: number): Date {
+  // A locked iPhone can miss every heartbeat. Trust a timed sit only up to
+  // one hour per report, even if the client crashes or loses connectivity.
+  const ttl = remainingSeconds !== undefined && Number.isSafeInteger(remainingSeconds) && remainingSeconds > 0
+    ? Math.min(remainingSeconds, 3600) * 1000
+    : SESSION_ACTIVE_TTL_MS;
+  return new Date(now.getTime() + ttl);
 }
 
 function toTime(value: Date | string | null): number | null {

@@ -26,8 +26,9 @@ export async function upsertSessionHold(
   userId: string,
   sessionKey: string,
   now: Date = new Date(),
+  remainingSeconds?: number,
 ): Promise<Date> {
-  const expiresAt = sessionActiveUntilFrom(now);
+  const expiresAt = sessionActiveUntilFrom(now, remainingSeconds);
   await db
     .insert(sessionNotificationHolds)
     .values({ userId, sessionKey, expiresAt })
@@ -103,7 +104,7 @@ async function releaseHoldAndRecomputeColumn(
       SELECT max(holds.expires_at)
       FROM session_notification_holds AS holds
       WHERE holds.user_id = prefs.user_id
-        AND holds.expires_at > ${now}
+        AND holds.expires_at > ${now.toISOString()}::timestamptz
         AND holds.session_key <> ${sessionKey}
     )
     WHERE prefs.user_id = ${userId}::uuid
@@ -119,6 +120,7 @@ export async function applyKeyedSessionState(input: {
   active: boolean;
   suppressDuringSession: boolean;
   now?: Date;
+  remainingSeconds?: number;
 }): Promise<{ sessionActiveUntil: string | null; suppressDuringSession: boolean }> {
   const now = input.now ?? new Date();
   await deleteExpiredSessionHolds(input.userId, now);
@@ -130,10 +132,17 @@ export async function applyKeyedSessionState(input: {
     // Insert the row first so a concurrent release on another sit can see it
     // when it recomputes the derived column. If the preference was turned off
     // before the column write, drop the row we just took.
-    const expiresAt = await upsertSessionHold(input.userId, input.sessionKey, now);
+    await upsertSessionHold(input.userId, input.sessionKey, now, input.remainingSeconds);
     const [row] = await db
       .update(notificationPreferences)
-      .set({ sessionActiveUntil: expiresAt })
+      // A short heartbeat from another window must not shorten a locked
+      // timer. Recompute on every write, including a pause or an extension.
+      .set({
+        sessionActiveUntil: sql`(
+          SELECT max(holds.expires_at) FROM session_notification_holds AS holds
+          WHERE holds.user_id = ${input.userId}::uuid AND holds.expires_at > ${now.toISOString()}::timestamptz
+        )`,
+      })
       .where(and(
         eq(notificationPreferences.userId, input.userId),
         eq(notificationPreferences.suppressDuringSession, true),
