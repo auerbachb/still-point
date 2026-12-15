@@ -1,4 +1,5 @@
-import { MAX_CLIPS } from "./encouragement";
+import { loadCachedUser } from "./cachedUser";
+import { MAX_AUDIO_BYTES, MAX_CLIPS } from "./encouragement";
 
 export type Clip = { id: string; name: string; audio: ArrayBuffer };
 type Change = { add: Clip } | { remove: string } | "clear";
@@ -20,7 +21,18 @@ export function localClips(ownerId: string, change?: Change): Promise<Clip[]> {
       tx.onabort = () => reject(tx.error);
       tx.oncomplete = () => resolve(clips);
       read.onsuccess = () => {
-        clips = read.result ?? [];
+        // Account adoption or logout can race an IndexedDB open in another
+        // tab. Account deletion alone may clean up after credentials are gone.
+        if (change !== "clear" && loadCachedUser()?.id !== ownerId) {
+          tx.abort();
+          return;
+        }
+        clips = Array.isArray(read.result)
+          ? read.result.filter((clip: Clip) => typeof clip?.id === "string" &&
+              typeof clip.name === "string" && clip.name.trim() && clip.name.length <= 24 &&
+              clip.audio instanceof ArrayBuffer && clip.audio.byteLength > 0 &&
+              clip.audio.byteLength <= MAX_AUDIO_BYTES).slice(0, MAX_CLIPS)
+          : [];
         if (!change) return;
         if (change === "clear") clips = [];
         else if ("remove" in change) clips = clips.filter(c => c.id !== change.remove);

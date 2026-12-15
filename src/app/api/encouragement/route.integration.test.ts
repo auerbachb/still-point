@@ -29,6 +29,7 @@ beforeEach(async () => {
   const [owner] = await db.insert(users).values({ email: "owner@test.local", username: "owner" }).returning();
   ownerId = owner.id;
   getCurrentUser.mockResolvedValue({ userId: ownerId, email: owner.email });
+  vi.stubEnv("ENCOURAGEMENT_ENABLED", "true");
   vi.stubEnv("ENCOURAGEMENT_OPENAI_MODEL", "test-model");
   vi.stubEnv("ENCOURAGEMENT_OPENAI_KEY", "private-ai");
   vi.stubEnv("ENCOURAGEMENT_ELEVENLABS_KEY", "private-voice");
@@ -49,6 +50,16 @@ test("rejects invalid input, stale account, missing consent, configuration and a
   getCurrentUser.mockResolvedValue(null);
   expect((await GET()).status).toBe(401);
   expect((await POST(request())).status).toBe(401);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(await db.select().from(encouragementUsage)).toEqual([]);
+});
+
+test("keys alone never enable a provider call or spend a quota slot", async () => {
+  for (const enabled of [undefined, "false", "1"]) {
+    vi.stubEnv("ENCOURAGEMENT_ENABLED", enabled);
+    expect(await (await GET()).json()).toEqual({ configured: false });
+    expect((await POST(request())).status).toBe(503);
+  }
   expect(fetchMock).not.toHaveBeenCalled();
   expect(await db.select().from(encouragementUsage)).toEqual([]);
 });

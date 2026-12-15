@@ -43,3 +43,57 @@ test("consented previews are saved per account and a paused sit stops playback @
   await tap(action("Delete New start"));
   await expect(action("Play New start")).toHaveCount(0);
 });
+
+test("another tab signing out discards drafts and consent, while saved clips survive disabled generation @critical", async ({ page, context, ensureLoggedIn, mockApiState }) => {
+  await ensureLoggedIn();
+  let enabled = true;
+  let generationRequests = 0;
+  await page.route("**/api/encouragement", route => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: enabled
+        ? { configured: true, remaining: 3, ownerId: mockApiState.user.id }
+        : { configured: false } });
+    }
+    generationRequests++;
+    return route.fulfill({ headers: { "X-Previews-Remaining": "2" },
+      contentType: "audio/mpeg", path: "public/audio/voice-countdown/7.mp3" });
+  });
+  const action = (name: string) => page.getByRole("button", { name, exact: true });
+  const message = page.getByLabel("Encouragement message");
+  const consent = page.getByLabel(/Send this message to OpenAI/);
+  await tap(action("settings"));
+  await message.fill("A kind reminder");
+  await consent.check();
+  await message.fill("A different message");
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await tap(action("Create preview"));
+  await page.getByLabel("Clip nickname").fill("Gentle");
+  await tap(action("Save clip"));
+  await expect(action("Play Gentle")).toBeVisible();
+  await message.fill("Private draft");
+  await consent.check();
+
+  const other = await context.newPage();
+  await other.route("**/same-origin-tab", route => route.fulfill({ contentType: "text/html", body: "test" }));
+  await other.goto("/same-origin-tab");
+  const cached = await other.evaluate(() => {
+    const user = localStorage.getItem("stillpoint_cached_user_v1")!;
+    localStorage.removeItem("stillpoint_cached_user_v1");
+    return user;
+  });
+  await expect(message).toHaveCount(0);
+  await expect(action("Play Gentle")).toHaveCount(0);
+  await other.evaluate(user => localStorage.setItem("stillpoint_cached_user_v1", user), cached);
+  await expect(message).toHaveValue("");
+  await expect(consent).not.toBeChecked();
+  await other.close();
+
+  enabled = false;
+  await page.reload();
+  await expect(action("Play Gentle")).toBeVisible();
+  await expect(message).toHaveCount(0);
+  await tap(action("Delete Gentle"));
+  await expect(page.getByRole("region", { name: "Encouragement clips" })).toHaveCount(0);
+  expect(generationRequests).toBe(1);
+});

@@ -2,6 +2,7 @@ import "server-only";
 import { MAX_AUDIO_BYTES, MAX_MESSAGE } from "./encouragement";
 
 export function encouragementConfig() {
+  if (process.env.ENCOURAGEMENT_ENABLED !== "true") return null;
   const aiKey = process.env.ENCOURAGEMENT_OPENAI_KEY?.trim();
   const model = process.env.ENCOURAGEMENT_OPENAI_MODEL?.trim();
   const voiceKey = process.env.ENCOURAGEMENT_ELEVENLABS_KEY?.trim();

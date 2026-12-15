@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CONSENT_VERSION, MAX_AUDIO_BYTES, MAX_CLIPS, MAX_MESSAGE } from "@/lib/encouragement";
+import { loadCachedUser } from "@/lib/cachedUser";
 import { localClips, type Clip } from "@/lib/encouragement-store";
 
 const field = {
@@ -13,9 +14,42 @@ const button = { ...field, cursor: "pointer" };
 const row = { display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" } as const;
 const endpoint = "/api/encouragement";
 
+// A tab can still display the previous user after another tab signs out
+// or adopts a different account. Tear down the whole clip subtree, including
+// any playback, draft, consent and in-flight preview. Never fetch on sit entry.
+function useClipOwner(ownerId: string) {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    const verify = () => {
+      if (mounted) setActive(loadCachedUser()?.id === ownerId);
+    };
+    // The parent writes its adopted identity in a passive effect.
+    queueMicrotask(verify);
+    window.addEventListener("storage", verify);
+    window.addEventListener("pageshow", verify);
+    document.addEventListener("visibilitychange", verify);
+    return () => {
+      mounted = false;
+      window.removeEventListener("storage", verify);
+      window.removeEventListener("pageshow", verify);
+      document.removeEventListener("visibilitychange", verify);
+    };
+  }, [ownerId]);
+  return active;
+}
+
+export function EncouragementButtons({ ownerId }: { ownerId: string }) {
+  return useClipOwner(ownerId) ? <ClipButtons key={ownerId} ownerId={ownerId} /> : null;
+}
+
+export function EncouragementSettings({ ownerId }: { ownerId: string }) {
+  return useClipOwner(ownerId) ? <ClipSettings key={ownerId} ownerId={ownerId} /> : null;
+}
+
 // Separate from session cues. At most one active object URL, even if a
 // play() promise settles after the user switches clips or ends the sit.
-function usePlayer() {
+function usePlayer(ownerId: string) {
   const current = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState<string>();
   const [failed, setFailed] = useState(false);
@@ -32,7 +66,7 @@ function usePlayer() {
   useEffect(() => stop, []);
   function play(clip: Clip) {
     stop();
-    if (playing === clip.id) return;
+    if (playing === clip.id || loadCachedUser()?.id !== ownerId) return;
     const audio = new Audio(URL.createObjectURL(new Blob([clip.audio], { type: "audio/mpeg" })));
     current.current = audio;
     setPlaying(clip.id);
@@ -54,9 +88,9 @@ function usePlayer() {
   };
 }
 
-export function EncouragementButtons({ ownerId }: { ownerId: string }) {
+function ClipButtons({ ownerId }: { ownerId: string }) {
   const [clips, setClips] = useState<Clip[]>([]);
-  const player = usePlayer();
+  const player = usePlayer(ownerId);
   useEffect(() => {
     void localClips(ownerId).then(setClips).catch(() => {});
   }, [ownerId]);
@@ -67,7 +101,7 @@ export function EncouragementButtons({ ownerId }: { ownerId: string }) {
   </div>;
 }
 
-export function EncouragementSettings({ ownerId }: { ownerId: string }) {
+function ClipSettings({ ownerId }: { ownerId: string }) {
   const [clips, setClips] = useState<Clip[]>();
   const [remaining, setRemaining] = useState<number>();
   const [message, setMessage] = useState("");
@@ -76,28 +110,45 @@ export function EncouragementSettings({ ownerId }: { ownerId: string }) {
   const [preview, setPreview] = useState<Clip>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const player = usePlayer();
+  const [stale, setStale] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const player = usePlayer(ownerId);
 
   useEffect(() => {
     void localClips(ownerId).then(setClips).catch(() => {});
     const controller = new AbortController();
     void fetch(endpoint, { cache: "no-store", signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
+      .then(response => {
+        if (response.status === 401) setStale(true);
+        return response.ok ? response.json() : null;
+      })
       .then(data => {
-        if (data?.configured && data.ownerId === ownerId) setRemaining(data.remaining);
+        if (data?.configured && data.ownerId !== ownerId) setStale(true);
+        else if (data?.configured) setRemaining(data.remaining);
       }).catch(() => {});
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      pending.current?.abort();
+    };
   }, [ownerId]);
 
   async function generate() {
+    if (!consent || !remaining || pending.current || loadCachedUser()?.id !== ownerId) return;
+    const controller = new AbortController();
+    pending.current = controller;
     setError("");
     setBusy(true);
     setConsent(false);
     try {
       const response = await fetch(endpoint, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        signal: controller.signal, method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ownerId, message: message.trim(), consent: CONSENT_VERSION }),
       });
+      if (response.status === 401 || response.status === 409 || loadCachedUser()?.id !== ownerId) {
+        player.stop();
+        setStale(true);
+        return;
+      }
       if (!response.ok) {
         const data = await response.json();
         if (typeof data.remaining === "number") setRemaining(data.remaining);
@@ -113,6 +164,7 @@ export function EncouragementSettings({ ownerId }: { ownerId: string }) {
     } catch {
       setError("Preview unavailable. This attempt may count toward your daily limit.");
     } finally {
+      pending.current = null;
       setBusy(false);
     }
   }
@@ -142,7 +194,7 @@ export function EncouragementSettings({ ownerId }: { ownerId: string }) {
     }
   }
 
-  if (!clips || (remaining === undefined && !clips.length)) return null;
+  if (stale || !clips || (remaining === undefined && !clips.length)) return null;
   return (
     <section aria-label="Encouragement clips" style={{ display: "grid", gap: 12, padding: 16, borderRadius: 10, background: "var(--surface-1)" }}>
       <strong>Encouragement clips · {clips.length}/{MAX_CLIPS}</strong>
