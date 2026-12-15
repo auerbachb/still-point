@@ -612,14 +612,6 @@ extension StillPointAppUITests {
     func testIssue754_recoveryBadgeAndDurationSurviveASettingsToggle() throws {
         let app = makeApp(seedAuthenticated: true, resetStore: true)
         app.launchEnvironment["SP_UI_TEST_RECOVERY_RAMP"] = "1"
-        // The ambient-sound toggle asks for the microphone; allow it if the prompt appears.
-        addUIInterruptionMonitor(withDescription: "Microphone permission") { alert in
-            for title in ["Allow", "OK", "Allow While Using App"] where alert.buttons[title].exists {
-                alert.buttons[title].tap()
-                return true
-            }
-            return false
-        }
         app.launch()
         waitForRoot("home", in: app, failureMessage: "Home screen did not appear", assertColdStart: false)
 
@@ -639,12 +631,11 @@ extension StillPointAppUITests {
         let ambient = app.switches["settings.ambientSoundToggle"]
         XCTAssertTrue(ambient.waitForExistence(timeout: 8))
         scrollIntoMiddleBand(ambient, in: app)
-        let wasOn = isOn(ambient)
+        // Seeded on so this save never races the first microphone prompt.
+        waitForAccessibilityValue(ambient, "1", timeout: 8)
         tapSwitch(ambient, in: app)
-        app.tap()  // lets the interruption monitor answer a microphone prompt
-        waitForAccessibilityValue(ambient, wasOn ? "0" : "1", timeout: 8)
-        // The toggle flips at once; the save runs behind the microphone prompt. Wait until the
-        // fake backend has received the Settings request before leaving Settings.
+        waitForAccessibilityValue(ambient, "0", timeout: 8)
+        // Wait for the fake backend, not just the optimistic switch value.
         let requestCount = app.descendants(matching: .any).matching(identifier: "uiTest.settingsRequestCount").firstMatch
         XCTAssertTrue(requestCount.waitForExistence(timeout: 5), "Settings request marker missing")
         let saved = NSPredicate(format: "value != %@", "0")

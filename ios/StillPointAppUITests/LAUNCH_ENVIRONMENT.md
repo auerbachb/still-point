@@ -51,7 +51,7 @@ These replace the persisted store with a fixture in the named state, so the seed
 |-----|--------|
 | `SP_UI_TEST_DUAL_TRACK=1` | Dual-track account past the fork (day 56) with both tracks due: Track Two on, no sit today, one Track One and one Track Two sit yesterday. |
 | `SP_UI_TEST_DUAL_TRACK_PRIMARY_DONE=1` | As above with a completed Track One sit today, so only Track Two is due. Wins over `SP_UI_TEST_DUAL_TRACK`. |
-| `SP_UI_TEST_RECOVERY_RAMP=1` | Active recovery ramp (step 2 of 3) back to the open day: day 3, or day 56 with dual track. The last completed Track One sit is four days back, so it reads as a missed-day gap. |
+| `SP_UI_TEST_RECOVERY_RAMP=1` | Active recovery ramp (step 2 of 3) back to the open day: day 3, or day 56 with dual track. The last completed Track One sit is four days back. The single-track fixture starts with ambient sound enabled so #754 can switch it off without a microphone request. |
 | `SP_UI_TEST_YESTERDAY_DONE=1` | #1204: single-track account (day 3) with completed Track One sits yesterday and the day before. Pair it with `SP_UI_TEST_NOW` to open at a known time of day. |
 | `SP_UI_TEST_FOCUS_HISTORY=1` | Four completed web-logged focus sessions over the last four days, numbered from focus day 1: reading, writing, one with no category, and a 15-minute listening one (#949). The user's focus day is 5, the next one due. |
 
@@ -87,7 +87,7 @@ The error text shows on Home as `home.buddyInviteError`; a joined invite opens t
 | Key | Effect |
 |-----|--------|
 | `SP_UI_TEST_HOLD_ME_SECONDS=<double>` | #887: the first `me()` read after the app goes to the background — the scene-activation auth check when it comes back — waits this long before answering, holding the settings queue so a Settings save made meanwhile waits behind it. |
-| `SP_UI_TEST_SECOND_ACCOUNT=1` | #887: that held read answers as a second account, `ios_second`, so the app adopts a different account while Settings stays on screen. |
+| `SP_UI_TEST_SECOND_ACCOUNT=1` | #887: that held read answers as a second account, `ios_second`, so the app adopts the new account and returns to Home. Reopen Settings to inspect the new account’s controls. |
 
 ## UI-test-only markers
 
