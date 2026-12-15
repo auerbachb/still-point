@@ -392,14 +392,15 @@ final class AppViewModel {
         // installed. Another window can sign out and in as someone else, and this
         // window's next check then hands it that account with the old one's sit,
         // tasks and per-account state still in place. Web's `adoptUser` (#868).
-        AccountAdoption.adopt(
-            current: currentUser?.id,
+        let previousOwner = currentUser?.id
+        return AccountAdoption.adopt(
+            current: previousOwner,
             incoming: user.id,
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
-                EncouragementAccess.shared.adopt(user.id, replacing: currentUser?.id)
                 currentUser = user
+                EncouragementAccess.shared.adopt(user.id, replacing: previousOwner)
                 CachedIdentityStore.save(user)
                 isOfflineMode = false
             }
@@ -458,14 +459,15 @@ final class AppViewModel {
         // else is what this reads back on a bad connection. The teardown resets the
         // route even mid-sit — that sit belongs to the account being replaced — and
         // cancels the old `offlineCatchUpTask`, which is started fresh below.
+        let previousOwner = currentUser?.id
         AccountAdoption.adopt(
-            current: currentUser?.id,
+            current: previousOwner,
             incoming: user.id,
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
-                EncouragementAccess.shared.adopt(user.id, replacing: currentUser?.id)
                 currentUser = user
+                EncouragementAccess.shared.adopt(user.id, replacing: previousOwner)
                 isOfflineMode = true
             }
         )
