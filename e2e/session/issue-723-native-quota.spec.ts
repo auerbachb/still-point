@@ -66,7 +66,11 @@ test("#723 leaving a refused sit withdraws the offline promise until another sit
     await tapWithControlReveal(page, page.getByRole("button", { name: /end early/i }));
     await expect(page.getByTestId("completion-not-stored")).toBeVisible();
     await tap(page.getByTestId("completion-return-bottom"));
+    // The old page also shows the strip briefly while navigation is pending.
+    // Assert against the remounted Home route, where the warning used to vanish.
+    await expect(page).toHaveURL(/\/app\/progress$/);
     await expect(strip).toHaveText("OFFLINE · SIT NOT SAVED");
+    await expect(strip).toHaveAccessibleName(/will not upload when you reconnect/i);
 
     await cdp.send("Storage.overrideQuotaForOrigin", { origin });
     await tap(begin);
