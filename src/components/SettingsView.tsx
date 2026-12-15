@@ -2,6 +2,8 @@
 
 import { TIMER_DISPLAY_MODES, loadTimerDisplayMode, saveTimerDisplayMode, type TimerDisplayMode } from "@/lib/timerDisplayMode";
 
+import { EncouragementSettings } from "./Encouragement";
+import { loadCachedUser } from "@/lib/cachedUser";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
@@ -122,6 +124,22 @@ export function SettingsView({
     setUsernameInput(user.username);
   };
 
+  // A successful response can arrive after a different tab signed out or
+  // switched accounts. Do not write the old user back to the shared cache.
+  const patchSettings = async (patch: Partial<Pick<User, "username" | "isPublic" | "aphorismsEnabled">>) => {
+    const before = loadCachedUser()?.id;
+    const response = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Expected-User-Id": user.id },
+      body: JSON.stringify(patch),
+    });
+    const data = await response.json().catch(() => ({}));
+    const after = loadCachedUser()?.id;
+    if (after !== before || (after && after !== user.id)) return null;
+    if (response.ok && data?.user?.id !== user.id) return null;
+    return { ok: response.ok, data };
+  };
+
   const handleSaveUsername = async () => {
     const trimmed = usernameInput.trim();
     setUsernameError(null);
@@ -138,12 +156,9 @@ export function SettingsView({
 
     setSavingUsername(true);
     try {
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: trimmed }),
-      });
-      const data = await res.json().catch(() => ({}));
+      const res = await patchSettings({ username: trimmed });
+      if (!res) return;
+      const { data } = res;
       if (!res.ok) {
         setUsernameError(data?.error ?? "Could not update username");
         return;
@@ -163,12 +178,8 @@ export function SettingsView({
   const handleToggle = async () => {
     setToggling(true);
     try {
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPublic: !user.isPublic }),
-      });
-      if (res.ok) {
+      const res = await patchSettings({ isPublic: !user.isPublic });
+      if (res?.ok) {
         onTogglePublic(!user.isPublic);
       }
     } catch {
@@ -181,12 +192,8 @@ export function SettingsView({
   const handleAphorismsToggle = async () => {
     setTogglingAphorisms(true);
     try {
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ aphorismsEnabled: !user.aphorismsEnabled }),
-      });
-      if (res.ok) {
+      const res = await patchSettings({ aphorismsEnabled: !user.aphorismsEnabled });
+      if (res?.ok) {
         onToggleAphorisms(!user.aphorismsEnabled);
       }
     } catch {
@@ -615,6 +622,8 @@ export function SettingsView({
           </button>
         </div>
 
+        <EncouragementSettings key={user.id} ownerId={user.id} />
+
         {/* #75: Session screen group. Minimal view (#669) overrides these on the session screen. */}
         <div role="group" aria-labelledby="session-screen-heading" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <div
@@ -870,6 +879,8 @@ export function SettingsView({
         </button>
 
         <DeleteAccountSection
+          key={user.id}
+          ownerId={user.id}
           onDeleted={async () => {
             try {
               await api.logout();

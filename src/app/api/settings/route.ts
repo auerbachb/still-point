@@ -48,6 +48,11 @@ export const PATCH = withApiHandler(
     const auth = await requireAuth();
     if (!auth.ok) return auth.response;
 
+    const expected = request.headers.get("X-Expected-User-Id");
+    if (expected !== null && expected !== auth.user.userId) {
+      return NextResponse.json({ error: "Account changed. Reload before continuing." }, { status: 409 });
+    }
+
     const body = await request.json();
     const updates: Record<string, unknown> = { updatedAt: new Date() };
     let hasSupportedUpdate = false;

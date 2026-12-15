@@ -217,14 +217,14 @@ public actor APIClient {
         return CapturedSession(bearerToken: AuthTokenStore.load(), cookieHeader: cookieHeader)
     }
 
-    public func deleteAccount() async throws {
+    public func deleteAccount(ownerId: String) async throws {
         if let uiTestAPIStore {
             if await uiTestAPIStore.deleteAccount() {
                 clearLocalSessionArtifacts()
             }
             return
         }
-        try await delete("/api/account")
+        _ = try await accountTransport(method: "DELETE", path: "/api/account", body: nil, ownerId: ownerId)
         clearLocalSessionArtifacts()
     }
 
@@ -508,6 +508,16 @@ public actor APIClient {
             }
             return try JSONDecoder().decode(T.self, from: data)
         }
+        let (data, _) = try await accountTransport(method: method, path: path, body: body, ownerId: ownerId)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    /// JSON reads and binary previews use identical credential-generation checks.
+    private func accountTransport(
+        method: String, path: String, body: Data?, ownerId: String
+    ) async throws -> (Data, HTTPURLResponse) {
+        guard uiTestAPIStore == nil else { throw CancellationError() }
+        try Task.checkCancellation()
         // Verify an unknown owner without /me's practice-day side effects:
         // a stale scene cannot supply the new account's credited calendar date.
         if CredentialOwner.shared.snapshot.accountId == nil {
@@ -520,12 +530,39 @@ public actor APIClient {
         guard owner.accountId == ownerId else { throw CancellationError() }
         var request = makeRequest(method: method, path: path)
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = path == "/api/journal/insights" && method == "POST" ? 30 : 10
+        if path == "/api/account", method == "DELETE" {
+            request.setValue(ownerId, forHTTPHeaderField: "X-Expected-User-Id")
+        } else {
+            request.timeoutInterval = method == "POST" && path == "/api/encouragement" ? 35 :
+                (path == "/api/journal/insights" && method == "POST" ? 30 : 10)
+        }
         request.httpBody = body
         guard CredentialOwner.shared.isCurrent(owner) else { throw CancellationError() }
-        let (data, _) = try await executeRaw(request)
+        let result = try await executeRaw(request)
         guard CredentialOwner.shared.isCurrent(owner), !Task.isCancelled else { throw CancellationError() }
-        return try JSONDecoder().decode(T.self, from: data)
+        return result
+    }
+
+    // MARK: - Encouragement clips (#1290)
+
+    public func encouragementStatus(ownerId: String) async throws -> EncouragementStatus {
+        if let uiTestAPIStore { return try await uiTestAPIStore.encouragementStatus(ownerId: ownerId) }
+        let (data, _) = try await accountTransport(method: "GET", path: "/api/encouragement", body: nil, ownerId: ownerId)
+        let status = try JSONDecoder().decode(EncouragementStatus.self, from: data)
+        guard status.ownerId == ownerId || (!status.configured && status.ownerId == nil) else { throw CancellationError() }
+        return status
+    }
+
+    public func encouragementPreview(ownerId: String, message: String, consented: Bool) async throws -> EncouragementPreview {
+        let request = try EncouragementRequest(ownerId: ownerId, message: message, consented: consented)
+        if let uiTestAPIStore { return try await uiTestAPIStore.encouragementPreview(ownerId: ownerId) }
+        let (audio, response) = try await accountTransport(
+            method: "POST", path: "/api/encouragement", body: JSONEncoder().encode(request), ownerId: ownerId
+        )
+        return try EncouragementPreview(
+            audio: audio, mimeType: response.mimeType,
+            remaining: response.value(forHTTPHeaderField: "X-Previews-Remaining").flatMap { Int($0) }
+        )
     }
 
     // MARK: - Owner-scoped journal reads and reflections (#112)

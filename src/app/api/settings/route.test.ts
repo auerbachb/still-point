@@ -95,6 +95,15 @@ describe("PATCH /api/settings", () => {
     expect(dbUpdate).not.toHaveBeenCalled();
   });
 
+  test("a stale tab cannot update another account's preferences", async () => {
+    const { PATCH } = await import("./route");
+    const request = buildRequest({ isPublic: true });
+    request.headers.set("X-Expected-User-Id", "old-account");
+    expect((await PATCH(request)).status).toBe(409);
+    expect(atomicUpdateUsername).not.toHaveBeenCalled();
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
+
   test("rejects usernames that violate the format rules", async () => {
     const { PATCH } = await import("./route");
 

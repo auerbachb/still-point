@@ -392,13 +392,15 @@ final class AppViewModel {
         // installed. Another window can sign out and in as someone else, and this
         // window's next check then hands it that account with the old one's sit,
         // tasks and per-account state still in place. Web's `adoptUser` (#868).
-        AccountAdoption.adopt(
-            current: currentUser?.id,
+        let previousOwner = currentUser?.id
+        return AccountAdoption.adopt(
+            current: previousOwner,
             incoming: user.id,
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
                 currentUser = user
+                EncouragementAccess.shared.adopt(user.id, replacing: previousOwner)
                 CachedIdentityStore.save(user)
                 isOfflineMode = false
             }
@@ -420,6 +422,7 @@ final class AppViewModel {
         currentView = .auth
         authStatusMessage = message
         if CachedIdentityStore.clearIfAuthoritative(on: cause) {
+            EncouragementAccess.shared.clear()
             // #526: reset account-scoped unlock so the next sign-in re-qualifies
             // (mirrors the clearOnLogout called by didLogout).
             trackingControlPrefsManager.clearOnLogout()
@@ -456,13 +459,15 @@ final class AppViewModel {
         // else is what this reads back on a bad connection. The teardown resets the
         // route even mid-sit — that sit belongs to the account being replaced — and
         // cancels the old `offlineCatchUpTask`, which is started fresh below.
+        let previousOwner = currentUser?.id
         AccountAdoption.adopt(
-            current: currentUser?.id,
+            current: previousOwner,
             incoming: user.id,
             advanceGeneration: { authGeneration &+= 1 },
             tearDown: { tearDownPreviousAccount() },
             install: {
                 currentUser = user
+                EncouragementAccess.shared.adopt(user.id, replacing: previousOwner)
                 isOfflineMode = true
             }
         )
@@ -595,6 +600,7 @@ final class AppViewModel {
         // `defer`, so an offline sign-out still does), but didLogout is reachable
         // on its own — belt and braces rather than a single fragile path.
         CachedIdentityStore.clear()
+        EncouragementAccess.shared.clear()
         // The pending links and `buddyInviteError`. Only an explicit logout drops the
         // links; `applySignedOut` keeps them for the next sign-in.
         deepLinks.clearForLogout()

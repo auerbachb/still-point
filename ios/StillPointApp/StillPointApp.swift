@@ -93,6 +93,7 @@ struct StillPointApp: App {
             diagLog.error("[E2E-DIAG] failed to locate Application Support for SwiftData reset error=\(error.localizedDescription, privacy: .public)")
             return
         }
+        try? fm.removeItem(at: appSupport.appendingPathComponent("UITestEncouragement"))
         for suffix in ["", "-shm", "-wal"] {
             let url = appSupport.appendingPathComponent("default.store\(suffix)")
             do {

@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import { localClips } from "@/lib/encouragement-store";
 
 type DeleteAccountSectionProps = {
+  ownerId: string;
   onDeleted: () => void | Promise<void>;
 };
 
-export function DeleteAccountSection({ onDeleted }: DeleteAccountSectionProps) {
+export function DeleteAccountSection({ ownerId, onDeleted }: DeleteAccountSectionProps) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +19,8 @@ export function DeleteAccountSection({ onDeleted }: DeleteAccountSectionProps) {
     setError(null);
 
     try {
-      await api.deleteAccount();
+      await api.deleteAccount(ownerId);
+      await localClips(ownerId, "clear").catch(() => {});
       await onDeleted();
     } catch (err) {
       if (err instanceof ApiError) {

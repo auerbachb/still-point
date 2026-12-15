@@ -648,6 +648,15 @@ export const journalInsightUsage = pgTable("journal_insight_usage", {
   attemptsCheck: check("journal_insight_usage_attempts_range", sql`${table.attempts} between 1 and 3`),
 }));
 
+export const encouragementUsage = pgTable("encouragement_usage", {
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  usageDate: date("usage_date").notNull(),
+  attempts: integer("attempts").notNull(),
+}, table => ({
+  pk: primaryKey({ columns: [table.userId, table.usageDate] }),
+  attemptsCheck: check("encouragement_attempts_range", sql`${table.attempts} between 1 and 3`),
+}));
+
 export const thoughts = pgTable("thoughts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),

@@ -41,6 +41,8 @@ actor UITestAPIStore {
     var heldBuddyJoin: CheckedContinuation<Void, Never>?
     var intentionAccounts: [String: UITestIntentionState] = [:]
     var journalInsightAttempts: [String: Int] = [:]
+    private var encouragementAttempts: [String: Int] = [:]
+    private var failNextEncouragementStatus = false
     /// #957: set by the first `getSessions` call under `SP_UI_TEST_FORCE_SESSIONS_FAILURE=once`,
     /// which is the one that fails. In memory only, so each launch fails its first
     /// History load again.
@@ -900,5 +902,35 @@ private extension SessionDTO {
             moodMatrix: moodMatrix,
             combined: combined
         )
+    }
+}
+
+extension UITestAPIStore {
+    func encouragementStatus(ownerId: String) throws -> EncouragementStatus {
+        try ensureAuthenticated()
+        guard store.user.id == ownerId else { throw CancellationError() }
+        if failNextEncouragementStatus {
+            failNextEncouragementStatus = false
+            throw URLError(.notConnectedToInternet)
+        }
+        let mode = ProcessInfo.processInfo.environment["SP_UI_TEST_ENCOURAGEMENT"]
+        let enabled = mode == "1" || mode == "retry"
+        return EncouragementStatus(configured: enabled, ownerId: enabled ? ownerId : nil,
+                                   remaining: enabled ? 3 - (encouragementAttempts[ownerId] ?? 0) : nil)
+    }
+
+    /// Replay an existing local resource. Never make a network request in UI tests.
+    func encouragementPreview(ownerId: String) throws -> EncouragementPreview {
+        let status = try encouragementStatus(ownerId: ownerId)
+        guard status.configured, let remaining = status.remaining, remaining > 0,
+              let file = VoiceCountdownResourceResolver.url(for: 7, lookup: { name, ext, directory in
+                  Bundle.main.url(forResource: name, withExtension: ext, subdirectory: directory)
+              }) else { throw EncouragementError.invalidAudio }
+        encouragementAttempts[ownerId, default: 0] += 1
+        if remaining == 3, ProcessInfo.processInfo.environment["SP_UI_TEST_ENCOURAGEMENT"] == "retry" {
+            failNextEncouragementStatus = true
+            throw URLError(.notConnectedToInternet)
+        }
+        return try EncouragementPreview(audio: Data(contentsOf: file), mimeType: "audio/mpeg", remaining: remaining - 1)
     }
 }
