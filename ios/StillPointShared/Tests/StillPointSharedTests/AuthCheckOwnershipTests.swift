@@ -9,6 +9,17 @@ import Testing
 /// session link pending, and pin which check may consume it — the rule the three
 /// guards in that follow-up share.
 struct AuthCheckOwnershipTests {
+    @Test func combinedSitWaitsForTheLaunchCheckThatCanRefreshBothDayNumbers() {
+        // #1076: the account can be adopted while the route still says auth.
+        // The older check and a reachability callback must leave the upload
+        // for the check that will actually display the account.
+        #expect(AuthCheckOwnership.queueOwner(userID: "A", onAuthScreen: true, awaitingRoute: true) == nil)
+        #expect(AuthCheckOwnership.queueOwner(userID: "A", onAuthScreen: true, awaitingRoute: false) == nil)
+        #expect(AuthCheckOwnership.queueOwner(userID: "A", onAuthScreen: false, awaitingRoute: true) == nil)
+        #expect(AuthCheckOwnership.queueOwner(userID: "A", onAuthScreen: false, awaitingRoute: false) == "A")
+        #expect(AuthCheckOwnership.queueOwner(userID: nil, onAuthScreen: false, awaitingRoute: false) == nil)
+    }
+
     private func isCurrent(_ checkID: Int, newest: Int, adoptedAt generation: Int, live: Int) -> Bool {
         AuthCheckOwnership.isCurrent(
             checkID: checkID,

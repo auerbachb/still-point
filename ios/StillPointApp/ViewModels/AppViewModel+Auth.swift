@@ -479,6 +479,17 @@ extension AppViewModel {
         }
     }
 
+    /// #1076: a superseded launch check can return between the newest
+    /// check's adoption and route update. A flush there consumes the sit
+    /// while the post-sync account read is still blocked on the auth screen.
+    /// The newest check calls the same flush after committing its route.
+    var queueOwnerForSync: String? {
+        AuthCheckOwnership.queueOwner(
+            userID: currentUser?.id, onAuthScreen: currentView == .auth,
+            awaitingRoute: isAuthCheckRouteResetPending
+        )
+    }
+
     /// #840: re-reads the account once a sit this device saved has reached the server,
     /// as web's `onSynced` does (#666). `NetworkReachabilityMonitor` calls it after a
     /// queue flush that uploaded something, and `completeFocusSession` after a
@@ -493,21 +504,19 @@ extension AppViewModel {
     /// settings write enqueued before it. Nothing waits on it: every step of
     /// `refreshUserFromServer` is checked against the generation captured here, so a
     /// read that outlives its session changes nothing.
-    func refreshUserAfterSync() {
+    func refreshUserAfterSync(refreshTracks: Bool = false) {
         guard currentUser != nil, currentView != .auth else { return }
         let generation = authGeneration
         let read: Task<Int?, Never> = enqueueSettingsRead { [weak self] () async -> Int? in
             guard let self else { return nil }
             return await self.refreshUserFromServer(startedAtGeneration: generation)
         }
-        // #916: a read naming a different account tore the previous one down — Home
-        // badges reset, widget backfill cancelled — and nothing else behind this
-        // caller repaints them or the widget, unlike `returnHome()` and the sign-in
-        // catch-up. A same-account or failed read returns the entry generation, so
-        // only an adoption gets past the guard. Outside the queue turn so the refresh
-        // does not hold the line.
+        // #1076: the pre-upload badge read can finish before the queue
+        // flush. Refresh both tracks after a queued upload even when the
+        // account is unchanged. A direct focus save still needs this only
+        // after account replacement (#916).
         Task { [weak self] in
-            guard let live = await read.value, live != generation,
+            guard let live = await read.value, refreshTracks || live != generation,
                   let self, live == self.authGeneration else { return }
             await self.refreshTracksDoneToday()
         }
