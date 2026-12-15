@@ -537,3 +537,48 @@ test.describe("#723 sit not saved when IndexedDB is refused", () => {
     expect(mockApiState.sessions.length, "an asynchronously refused sit is not uploaded").toBe(0);
   });
 });
+
+for (const viewport of [{ width: 320, height: 450 }, { width: 1280, height: 800 }]) {
+  test(`#1192 reduced-motion focus game, suppression and wake lock at ${viewport.width}px`, async ({ page, ensureLoggedIn }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(STUB_WAKE_LOCK);
+    const reports: { active: boolean; sessionKey: string }[] = [];
+    await page.route("**/api/notifications/session-state", (route) => {
+      reports.push(route.request().postDataJSON());
+      return route.fulfill({ json: { ok: true } });
+    });
+    await ensureLoggedIn();
+    await tap(page.getByRole("button", { name: /focus games/i }));
+    const start = Date.now();
+    await page.clock.setFixedTime(start);
+    await tap(page.getByRole("button", { name: "Start", exact: true }));
+    const grid = page.getByRole("group", { name: "Grid" });
+    const cells = grid.getByRole("button");
+    await expect(cells).toHaveCount(viewport.height < 500 ? 12 : 24);
+    const fits = await cells.evaluateAll(buttons => buttons.every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+    }));
+    expect(fits, "all grid targets fit the width and are at least 44px").toBe(true);
+    await expect.poll(() => reports.at(-1)?.active).toBe(true);
+    const key = reports.at(-1)!.sessionKey;
+    await expect.poll(async () => (await wakeState(page)).requests).toContain("screen");
+
+    // Advance beyond the longest random gap and hold the response window open.
+    await page.clock.setFixedTime(start + 9000);
+    const lit = grid.getByRole("button", { name: "Lit square: tap it" });
+    await expect(lit).toHaveCSS("box-shadow", "none");
+    await expect(lit).toHaveCSS("transition-property", "none");
+    await tap(lit);
+    await expect(page.getByText("1 hit · streak 1")).toBeVisible();
+    const saved = page.waitForRequest(req => req.url().endsWith("/api/sessions") && req.method() === "POST");
+    await tap(page.getByRole("button", { name: "End focus game" }));
+    expect((await saved).postDataJSON()).toMatchObject({ focusCategory: "game", gameScore: 1 });
+    await expect.poll(() => reports.at(-1)).toEqual({ active: false, sessionKey: key });
+    await expect.poll(async () => {
+      const { releases, requests } = await wakeState(page);
+      return requests.length - releases;
+    }).toBe(0);
+  });
+}

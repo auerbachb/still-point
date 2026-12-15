@@ -323,6 +323,15 @@ test.describe("offline-first web PWA", () => {
       // It is the only uploader here: headless Chromium has Background Sync
       // disabled, so the worker's sync flush never runs, as on Safari, which has
       // no Background Sync at all.
+      const beforeReconnect = page.url();
+      await page.evaluate(() => {
+        const watch = new MutationObserver(() => {
+          if ([...document.querySelectorAll("button")].some(el => el.textContent === "sign up")) {
+            document.documentElement.dataset.sawSignIn = "true";
+          }
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+      });
       await network.goOnline();
 
       // Synced rows are pruned only on return home (#947), after that return's
@@ -347,6 +356,11 @@ test.describe("offline-first web PWA", () => {
         await isSameDocument(page),
         "the page was not reloaded on reconnect",
       ).toBe(true);
+      await expect(page).toHaveURL(beforeReconnect);
+      await expect(page.locator("html")).not.toHaveAttribute("data-saw-sign-in", "true");
+      await tap(page.getByRole("button", { name: /^history$/i }));
+      await tap(page.getByRole("button", { name: "Session buildup", exact: true }));
+      await expect(page.getByText("Session 1", { exact: true })).toHaveCount(1);
     });
 
     // #1198 / #701: a cached identity whose server session has since ended.
