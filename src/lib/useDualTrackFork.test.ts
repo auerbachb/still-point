@@ -519,7 +519,7 @@ describe("useDualTrackFork — enabling the second track (#240, #664)", () => {
 
   test("merges the response into the user instead of replacing it", async () => {
     mocks.getSessions.mockResolvedValue({ sessions: [] });
-    // The route's projection omits `ambientSoundEnabled`.
+    // An older route may omit `ambientSoundEnabled`.
     mocks.enableDualTrack.mockResolvedValueOnce({
       user: { id: "user-1", currentDay: 56, dualTrackEnabled: true, secondTrackDay: 1 },
     });

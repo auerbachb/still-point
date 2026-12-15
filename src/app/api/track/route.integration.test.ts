@@ -87,6 +87,26 @@ describe("POST /api/track — enable dual track (#240)", () => {
     expect((await again.json()).user.focusActivityDay).toBe(6);
   });
 
+  test("preserves ambient sound and recovery on opt-in and retry (#754)", async () => {
+    const state = {
+      ambientSoundEnabled: true,
+      recoveryTargetDay: FORK_DAY + 1,
+      recoveryCurrentStep: 2,
+      recoveryTotalSteps: 5,
+    };
+    const user = await makeUser({ currentDay: FORK_DAY + 1, dualTrackEnabled: false, ...state });
+    getCurrentUser.mockResolvedValue({ userId: user.id, email: user.email });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await POST();
+      expect(res.status).toBe(200);
+      // iOS decodes the entire returned identity and caches it for an offline launch.
+      expect((await res.json()).user).toMatchObject({ ...state, dualTrackEnabled: true });
+    }
+    const [saved] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(saved).toMatchObject({ ...state, dualTrackEnabled: true });
+  });
+
   test("401 when unauthenticated", async () => {
     getCurrentUser.mockResolvedValue(null);
     const res = await POST();
